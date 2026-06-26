@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field, field_validator
 
+from web_image_optimizer.codegen.packaging import PackagingError, package_manifest
 from web_image_optimizer.config import Settings, get_settings
 from web_image_optimizer.conversion.naming import output_filename
 from web_image_optimizer.conversion.pipeline import EncodedImage, OutputFormat, ProcessingPipeline
@@ -24,10 +25,6 @@ from web_image_optimizer.manifests.builder import (
     calculate_progress,
     select_fallback_format,
 )
-from web_image_optimizer.manifests.packaging import (
-    PackagingNotImplementedError,
-    package_from_manifest,
-)
 from web_image_optimizer.storage.s3 import (
     S3StorageClient,
     manifest_key,
@@ -40,6 +37,7 @@ FailureCategory = Literal[
     "conversion_configuration_invalid",
     "conversion_failed",
     "output_limit",
+    "packaging_failed",
     "source_unreadable",
 ]
 
@@ -298,12 +296,45 @@ def _process_outputs(
     )
 
     try:
-        package_from_manifest(manifest)
-    except PackagingNotImplementedError:
-        jobs.update_job(job_id, packaging_status="packaging_not_implemented")
-        return "packaging_not_implemented"
+        package_result = package_manifest(manifest, storage=storage, settings=settings)
+    except PackagingError as exc:
+        category: FailureCategory = (
+            "output_limit" if str(exc) == "output_limit" else "packaging_failed"
+        )
+        _fail_job(
+            job_id,
+            jobs=jobs,
+            storage=storage,
+            category=category,
+            detail=str(exc),
+        )
+        return f"failed_{category}"
 
-    return "packaging"
+    manifest["package"] = {
+        "filename": package_result.filename,
+        "size_bytes": package_result.size_bytes,
+        "storage_ref": package_result.storage_ref,
+        "entries": package_result.entries,
+    }
+    final_manifest_json = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    storage.upload_object(manifest_object_key, final_manifest_json, "application/json")
+
+    completed_job = jobs.finalize_completed(
+        job_id,
+        manifest_object_key,
+        package_result.storage_ref,
+    )
+    manifest["completed_at"] = completed_job.get("completed_at")
+    manifest["expires_at"] = completed_job.get("expires_at")
+    completed_manifest_json = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
+    storage.upload_object(manifest_object_key, completed_manifest_json, "application/json")
+    jobs.update_job(
+        job_id,
+        manifest_json=json.dumps(manifest, sort_keys=True, separators=(",", ":")),
+        manifest_size_bytes=len(completed_manifest_json),
+        package_size_bytes=package_result.size_bytes,
+    )
+    return "completed"
 
 
 def load_conversion_configuration(job: Job) -> ConversionConfiguration:
@@ -507,7 +538,7 @@ def _fail_job(
     storage.delete_prefix(f"jobs/{job_id}/outputs/")
     storage.delete_object(manifest_key(job_id))
     job = jobs.get_job(job_id)
-    if job is None or job.state not in {JobState.QUEUED, JobState.PROCESSING}:
+    if job is None or job.state not in {JobState.QUEUED, JobState.PROCESSING, JobState.PACKAGING}:
         return
     now = datetime.now(UTC)
     try:

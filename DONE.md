@@ -91,3 +91,17 @@ This file records what has been completed after each implementation iteration. K
 - Verified manifest unit tests pass: `4 passed`.
 - Verified the local full test suite passes: `157 passed, 5 skipped` where skipped tests require native host libvips.
 - Rebuilt the Docker API and worker images and verified conversion end-to-end inside the worker container against Redis and MinIO.
+
+## 2026-06-26 — Prompt 07: Code Generation & ZIP Packaging
+
+- Added the pure code generation module for HTML `<picture>`, responsive `<img>`, preload, React, Next.js Image, Tailwind HTML, and Tailwind React examples.
+- Added HTML and JSX escaping helpers and deterministic suggested `sizes` generation.
+- Added role-aware loading attributes for hero/LCP, above-fold, below-fold, and logo/icon use cases.
+- Added ZIP packaging that includes generated images, example code, and `README.txt`, excludes the original upload, validates entry paths, detects duplicates, and enforces the package artifact limit.
+- Added package metadata to the final manifest: filename, size, storage reference, and ZIP entries.
+- Integrated packaging into the conversion worker so successful conversion now finalizes jobs as `completed`.
+- Preserved duplicate finalization idempotency and trusted synthetic job behavior so public counters are not over-counted.
+- Removed the Prompt 06 placeholder packaging module.
+- Added code generation, README, package-limit, ZIP-content, duplicate-finalization, and synthetic-job tests.
+- Verified Prompt 6 before starting Prompt 7: Ruff, mypy, manifest unit tests, and worker task registration passed.
+- Verified Prompt 7: codegen unit tests pass (`10 passed`), full local test suite passes (`167 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, live API readiness passes, worker task registration passes, and container conversion-to-ZIP packaging smoke passes.
