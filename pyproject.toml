@@ -21,6 +21,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+  "httpx2>=2.5.0",
   "mypy",
   "pytest",
   "pytest-asyncio",

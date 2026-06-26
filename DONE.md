@@ -33,3 +33,19 @@ This file records what has been completed after each implementation iteration. K
 - Added unit and integration tests for job states, Redis job behavior, sessions, idempotency, counters, and S3 storage behavior.
 - Verified Prompt 3 focused tests pass: `131 passed`.
 - Verified the full test suite passes: `135 passed, 3 skipped`.
+
+## 2026-06-26 — Prompt 04: Upload & Validation API
+
+- Added the FastAPI application structure with `/api/v1` versioned routes, request ID handling, mutation `Cache-Control: no-store`, CORS middleware, and RFC 7807 problem responses.
+- Moved health checks into API health routes and kept `/health/live` and `/health/ready` outside the versioned API prefix.
+- Added anonymous session creation/refresh at `POST /api/v1/session` with the `wio_session` HTTP-only cookie.
+- Added `GET /api/v1/config` so the frontend can discover active supported formats, limits, width presets, retention, and quality defaults.
+- Added job creation at `POST /api/v1/jobs` with required session authorization, idempotency-key handling, upload reservation expiry, and session job grants.
+- Added streaming/spooled source upload at `POST /api/v1/jobs/{job_id}/source`, enforcing `MAX_UPLOAD_BYTES`, writing to quarantine S3 storage, recording byte count and digest, transitioning to `analyzing`, and dispatching the analysis task boundary.
+- Added a placeholder Celery analysis task name for Prompt 05 to replace with the real analyzer.
+- Added environment-backed settings for upload limits, generated-artifact limits, retention, session age, cookie security, and upload reservation TTL.
+- Added API integration tests for session, config, valid upload, oversize upload, nonexistent/unauthorized jobs, duplicate upload conflict, and health endpoints.
+- Added `httpx2` as a dev dependency required by the current Starlette/FastAPI test client.
+- Verified Prompt 4 API integration tests pass: `8 passed`.
+- Verified the full test suite passes: `143 passed, 3 skipped`.
+- Rebuilt the Docker stack and verified live `/health/ready` and `/api/v1/config`.

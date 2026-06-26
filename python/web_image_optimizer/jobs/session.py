@@ -21,12 +21,13 @@ class SessionRepository:
             settings.redis_url, decode_responses=True
         )
         self.secret = secret or settings.session_hash_secret
+        self.ttl_seconds = settings.session_max_age
 
     def create_session(self) -> tuple[str, str]:
         session_id = secrets.token_urlsafe(32)
         session_hash = self.hash_session_id(session_id)
         now = datetime.now(UTC)
-        expires_at = now + timedelta(seconds=SESSION_TTL_SECONDS)
+        expires_at = now + timedelta(seconds=self.ttl_seconds)
         self.redis.hset(
             self.session_key(session_hash),
             mapping={
@@ -36,7 +37,7 @@ class SessionRepository:
                 "expires_at": to_timestamp(expires_at),
             },
         )
-        self.redis.expire(self.session_key(session_hash), SESSION_TTL_SECONDS)
+        self.redis.expire(self.session_key(session_hash), self.ttl_seconds)
         return session_id, session_hash
 
     def validate_session(self, session_hash: str) -> bool:
@@ -45,6 +46,30 @@ class SessionRepository:
         now = to_timestamp(datetime.now(UTC))
         self.redis.hset(self.session_key(session_hash), "last_seen_at", now)
         return True
+
+    def refresh_session(self, session_hash: str) -> datetime | None:
+        if not self.redis.exists(self.session_key(session_hash)):
+            return None
+        now = datetime.now(UTC)
+        expires_at = now + timedelta(seconds=self.ttl_seconds)
+        self.redis.hset(
+            self.session_key(session_hash),
+            mapping={
+                "last_seen_at": to_timestamp(now),
+                "expires_at": to_timestamp(expires_at),
+            },
+        )
+        self.redis.expire(self.session_key(session_hash), self.ttl_seconds)
+        grant_key = self.grant_key(session_hash)
+        if self.redis.exists(grant_key):
+            self.redis.expire(grant_key, self.ttl_seconds)
+        return expires_at
+
+    def get_session_expires_at(self, session_hash: str) -> datetime | None:
+        expires_at = self.redis.hget(self.session_key(session_hash), "expires_at")
+        if expires_at is None:
+            return None
+        return datetime.fromisoformat(str(expires_at).replace("Z", "+00:00"))
 
     def grant_job(self, session_hash: str, job_id: str) -> None:
         grant_key = self.grant_key(session_hash)

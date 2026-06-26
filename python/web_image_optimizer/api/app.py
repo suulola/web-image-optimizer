@@ -1,60 +1,88 @@
-from typing import Any
+from __future__ import annotations
 
-import boto3
-import redis
-from botocore.config import Config
-from fastapi import FastAPI, Response, status
+from collections.abc import Awaitable, Callable
+from uuid import uuid4
 
-from web_image_optimizer.config import get_settings
-from web_image_optimizer.conversion import verify_encoders
+from fastapi import APIRouter, FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from starlette.exceptions import HTTPException
+from starlette.middleware.cors import CORSMiddleware
+
+from web_image_optimizer.api.errors import (
+    ProblemException,
+    http_exception_handler,
+    problem_exception_handler,
+    validation_exception_handler,
+)
+from web_image_optimizer.api.health import liveness as liveness
+from web_image_optimizer.api.health import readiness as readiness
+from web_image_optimizer.api.health import router as health_router
+from web_image_optimizer.api.routes.config import router as config_router
+from web_image_optimizer.api.routes.jobs import router as jobs_router
+from web_image_optimizer.api.routes.session import router as session_router
 
 app = FastAPI(title="Web Image Optimizer API", version="0.1.0")
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Content-Type", "Idempotency-Key", "X-Request-ID"],
+)
 
-@app.get("/health/live")
-async def liveness() -> dict[str, str]:
-    """Report that the API process and event loop are responsive."""
-
-    return {"status": "ok"}
+app.add_exception_handler(ProblemException, problem_exception_handler)
+app.add_exception_handler(HTTPException, http_exception_handler)
+app.add_exception_handler(RequestValidationError, validation_exception_handler)
 
 
-@app.get("/health/ready")
-def readiness(response: Response) -> dict[str, Any]:
-    """Verify the authoritative local dependencies required by the API."""
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(request: Request, _exc: Exception) -> Response:
+    from web_image_optimizer.api.errors import problem_response
 
-    settings = get_settings()
-    checks: dict[str, str] = {}
+    return problem_response(
+        request,
+        status_code=500,
+        code="internal_error",
+        title="Internal server error",
+        detail="The server could not complete the request.",
+    )
 
-    try:
-        redis.Redis.from_url(settings.redis_url, socket_timeout=2).ping()
-        checks["redis"] = "ok"
-    except Exception:
-        checks["redis"] = "unavailable"
 
-    try:
-        s3 = boto3.client(
-            "s3",
-            endpoint_url=settings.s3_endpoint_url,
-            region_name=settings.s3_region,
-            aws_access_key_id=settings.s3_access_key_id,
-            aws_secret_access_key=settings.s3_secret_access_key,
-            config=Config(
-                s3={"addressing_style": "path" if settings.s3_force_path_style else "auto"}
-            ),
+app.add_exception_handler(404, http_exception_handler)
+app.add_exception_handler(405, http_exception_handler)
+
+
+@app.middleware("http")
+async def request_id_and_cache_middleware(
+    request: Request,
+    call_next: Callable[[Request], Awaitable[Response]],
+) -> Response:
+    request_id = _resolve_request_id(request.headers.get("X-Request-ID"))
+    request.state.request_id = request_id
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+api_v1 = APIRouter(prefix="/api/v1")
+api_v1.include_router(session_router)
+api_v1.include_router(config_router)
+api_v1.include_router(jobs_router)
+
+app.include_router(health_router)
+app.include_router(api_v1)
+
+__all__ = ["app", "liveness", "readiness"]
+
+
+def _resolve_request_id(header_value: str | None) -> str:
+    if header_value:
+        safe_value = "".join(
+            char for char in header_value.strip() if char.isalnum() or char in {"_", "-"}
         )
-        s3.head_bucket(Bucket=settings.s3_bucket)
-        checks["object_storage"] = "ok"
-    except Exception:
-        checks["object_storage"] = "unavailable"
-
-    try:
-        verify_encoders()
-        checks["encoders"] = "ok"
-    except Exception:
-        checks["encoders"] = "unavailable"
-
-    ready = all(value == "ok" for value in checks.values())
-    if not ready:
-        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
-
-    return {"status": "ready" if ready else "not_ready", "checks": checks}
+        if safe_value:
+            return safe_value[:128]
+    return f"req_{uuid4().hex}"

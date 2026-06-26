@@ -24,3 +24,10 @@ celery_app.conf.update(
 def healthcheck() -> str:
     verify_encoders()
     return "ok"
+
+
+@celery_app.task(name="web_image_optimizer.analysis.analyze_source")  # type: ignore[untyped-decorator]
+def analyze_source_placeholder(job_id: str) -> str:
+    """Prompt 05 replaces this placeholder with source analysis implementation."""
+
+    return f"analysis placeholder queued for {job_id}"
