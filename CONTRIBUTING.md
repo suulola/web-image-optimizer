@@ -85,7 +85,7 @@ web-image-optimizer/
 │   ├── integration/            Tests against real Redis + MinIO
 │   └── e2e/                    Browser tests (Playwright)
 ├── docker/                     Dockerfiles for API, worker, web
-├── docs/                       Product specifications (9 documents)
+├── docs/                       Product specifications and lifecycle policy
 ├── prompts/                    Implementation prompts (16 steps)
 └── docker-compose.yml          Local dev environment
 ```
@@ -131,12 +131,14 @@ Storage (storage/)
 docker compose up --build
 ```
 
-This starts 5 services:
+This starts the local application stack:
 - **API** at http://localhost:8000 (health check: /health/live)
 - **Worker** (Celery, no HTTP port)
+- **Beat** (Celery scheduler, no HTTP port)
 - **Web** at http://localhost:3000
 - **Redis** at localhost:6379
 - **MinIO** at localhost:9000 (console: http://localhost:9001, login: web-image-optimizer / local-development-only)
+- **MinIO init** as a one-shot setup container
 
 ### Run tests
 

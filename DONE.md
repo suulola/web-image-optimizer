@@ -135,3 +135,22 @@ This file records what has been completed after each implementation iteration. K
 - Added integration tests for completed-job cleanup, failed-job cleanup, abandoned uploads, cleanup idempotency, stale processing requeue, stats endpoint success/failure isolation, and public synthetic-flag protection.
 - Verified Prompt 8 before starting Prompt 9: lifecycle API integration tests passed (`9 passed`) and Ruff passed.
 - Verified Prompt 9: cleanup/counter integration tests pass (`6 passed`), full local test suite passes (`182 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, Docker API/worker/beat rebuild succeeds, live API readiness passes, stats endpoint responds, and cleanup task registration passes.
+
+## 2026-06-26 — Prompt 10: Frontend Landing & Upload Page
+
+- Added the shared frontend API client at `apps/web/lib/api.ts` for session creation, config, processed-image stats, job creation, upload with progress, and status polling.
+- Added upload UI components: `UploadZone`, `ProgressBar`, `ErrorMessage`, and `PrivacyStatement`.
+- Replaced the placeholder landing page with the full upload flow: hero content, active backend limits, counter, drag/drop upload, file picker, local validation, upload progress, cancellation, analysis polling, and navigation to `/jobs/{jobId}/configure`.
+- Added client-side validation for multiple files, SVG, unsupported client-reported types, upload byte limits, and local image dimensions.
+- Added accessible live-region messaging, error focus handling, keyboard-accessible file picker, visible privacy statement, and mobile-first layout.
+- Updated the root layout with the minimal application shell: header, descriptor, footer, and no account controls.
+- Applied a distinct editorial/natural visual direction using warm paper tones, emerald accents, rounded surfaces, and focused upload-area hierarchy.
+- Verified Prompt 10: frontend Prettier check passes, ESLint passes, Next production build passes, backend Ruff check passes, browser smoke confirms hero/upload/privacy/steps/limits/counter render through the live `/api` rewrite.
+
+## 2026-06-26 — Prompt 10 Follow-up: Design Token Refactor
+
+- Moved frontend visual constants into Tailwind v4 CSS-first `@theme` tokens and reusable component classes in `apps/web/app/globals.css`.
+- Replaced hardcoded brand colors, shadows, gradients, radii, focus rings, and repeated surface styles in the landing page, shell, upload, progress, error, and privacy components.
+- Kept one-off layout structure in JSX while centralizing reusable design decisions in the stylesheet.
+- Added the frontend styling convention to `AGENTS.md` and `CLAUDE.md` so future agents avoid inline and hardcoded visual styling.
+- Verified the refactor: frontend Prettier check passes, ESLint passes, and Next production build passes.

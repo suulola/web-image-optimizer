@@ -1,0 +1,261 @@
+export const API_BASE_URL = "/api/v1";
+
+export type ApiProblem = {
+  code?: string;
+  detail?: string;
+  field?: string;
+  status?: number;
+  title?: string;
+};
+
+export class ApiError extends Error {
+  status: number;
+  problem?: ApiProblem;
+
+  constructor(message: string, status: number, problem?: ApiProblem) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.problem = problem;
+  }
+}
+
+export type AppConfig = {
+  api_version: string;
+  configuration_schema_version: number;
+  supported_inputs: string[];
+  supported_outputs: string[];
+  limits: {
+    max_upload_bytes: number;
+    max_width: number;
+    max_height: number;
+    max_pixels: number;
+    max_output_widths: number;
+    max_variants: number;
+    max_generated_image_bytes: number;
+    max_job_artifact_bytes: number;
+  };
+  width_presets: number[];
+  retention_seconds: number;
+  quality_defaults: {
+    avif: number;
+    webp: number;
+    jpeg: number;
+  };
+};
+
+export type ImageCount = {
+  count: number;
+  as_of: string;
+};
+
+export type CreateJobInput = {
+  display_filename: string;
+  declared_size_bytes: number;
+  declared_media_type: string;
+};
+
+export type CreateJobResponse = {
+  job_id: string;
+  state: "uploading";
+  upload_expires_at: string;
+  links: {
+    upload: string;
+    status: string;
+  };
+};
+
+export type UploadSourceResponse = {
+  job_id: string;
+  state: "analyzing";
+};
+
+export type JobStatus =
+  | {
+      job_id: string;
+      state: "ready_for_configuration";
+      ui_stage: "configure";
+      source: Record<string, unknown>;
+      recommendations: Record<string, unknown>;
+      preview: { href: string };
+    }
+  | {
+      job_id: string;
+      state: "analyzing" | "queued" | "processing" | "packaging";
+      ui_stage: "upload" | "process";
+      progress?: {
+        completed_units: number | null;
+        total_units: number | null;
+        percent: number | null;
+      };
+      can_cancel?: boolean;
+    }
+  | {
+      job_id: string;
+      state: "failed";
+      ui_stage: "error";
+      failure_category?: string;
+      failure_retryable?: boolean;
+      message?: string;
+    }
+  | {
+      job_id: string;
+      state: "cancelled" | "expired" | "completed";
+      ui_stage: "error" | "download";
+      message?: string;
+    };
+
+type RequestOptions = RequestInit & {
+  idempotencyKey?: string;
+};
+
+export async function createSession(): Promise<{ session_expires_at: string }> {
+  return apiFetch("/session", { method: "POST" });
+}
+
+export async function getConfig(): Promise<AppConfig> {
+  return apiFetch("/config");
+}
+
+export async function getImageCount(): Promise<ImageCount> {
+  return apiFetch("/stats/images-processed");
+}
+
+export async function createJob(
+  data: CreateJobInput,
+): Promise<CreateJobResponse> {
+  const idempotencyKey = crypto.randomUUID();
+  try {
+    return await apiFetch("/jobs", {
+      method: "POST",
+      idempotencyKey,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 401) {
+      await createSession();
+      return apiFetch("/jobs", {
+        method: "POST",
+        idempotencyKey,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+    }
+    throw error;
+  }
+}
+
+export function uploadSource(
+  jobId: string,
+  file: File,
+  options: {
+    onProgress?: (progress: {
+      percent: number | null;
+      loaded: number;
+      total: number | null;
+    }) => void;
+    signal?: AbortSignal;
+  } = {},
+): Promise<UploadSourceResponse> {
+  return new Promise((resolve, reject) => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const request = new XMLHttpRequest();
+    request.open(
+      "POST",
+      `${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}/source`,
+    );
+    request.withCredentials = true;
+
+    request.upload.onprogress = (event) => {
+      if (!options.onProgress) {
+        return;
+      }
+      const total = event.lengthComputable ? event.total : null;
+      options.onProgress({
+        loaded: event.loaded,
+        total,
+        percent: total ? Math.round((event.loaded / total) * 100) : null,
+      });
+    };
+
+    request.onload = () => {
+      const body = parseJson(request.responseText);
+      if (request.status >= 200 && request.status < 300) {
+        resolve(body as UploadSourceResponse);
+        return;
+      }
+      reject(toApiError(request.status, body));
+    };
+
+    request.onerror = () => {
+      reject(new ApiError("Upload did not finish.", 0));
+    };
+
+    request.onabort = () => {
+      reject(new DOMException("Upload aborted", "AbortError"));
+    };
+
+    options.signal?.addEventListener(
+      "abort",
+      () => {
+        request.abort();
+      },
+      { once: true },
+    );
+
+    request.send(formData);
+  });
+}
+
+export async function getJobStatus(jobId: string): Promise<JobStatus> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}`);
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (options.idempotencyKey) {
+    headers.set("Idempotency-Key", options.idempotencyKey);
+  }
+
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...options,
+    headers,
+    credentials: "include",
+  });
+  const body = await readBody(response);
+  if (!response.ok) {
+    throw toApiError(response.status, body);
+  }
+  return body as T;
+}
+
+async function readBody(response: Response): Promise<unknown> {
+  const text = await response.text();
+  return parseJson(text);
+}
+
+function parseJson(text: string): unknown {
+  if (!text) {
+    return {};
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return {};
+  }
+}
+
+function toApiError(status: number, body: unknown): ApiError {
+  const problem = isProblem(body) ? body : undefined;
+  return new ApiError(problem?.detail || "Request failed.", status, problem);
+}
+
+function isProblem(value: unknown): value is ApiProblem {
+  return Boolean(value && typeof value === "object");
+}
