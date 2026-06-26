@@ -52,6 +52,11 @@ class ConversionConfiguration(BaseModel):
     confirmed_upscaled_widths: list[int] = Field(default_factory=list)
     image_role: str = "general_content"
     sizes: str | None = None
+    asset_path: str = "/images/"
+    alt_text: str = ""
+    decorative: bool = False
+    include_preload: bool = False
+    code_targets: list[str] = Field(default_factory=list)
 
     @field_validator("formats")
     @classmethod
@@ -504,6 +509,11 @@ def manifest_configuration(
         image_role=configuration.image_role,
         sizes=configuration.sizes or f"(max-width: {largest_width}px) 100vw, {largest_width}px",
         fallback_format=fallback_format,
+        asset_path=configuration.asset_path,
+        alt_text=configuration.alt_text,
+        decorative=configuration.decorative,
+        preload=configuration.include_preload,
+        code_targets=configuration.code_targets,
     )
 
 

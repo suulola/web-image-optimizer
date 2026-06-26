@@ -51,6 +51,11 @@ class ManifestConfiguration:
     image_role: str
     sizes: str
     fallback_format: OutputFormat
+    asset_path: str = "/images/"
+    alt_text: str = ""
+    decorative: bool = False
+    preload: bool = False
+    code_targets: list[str] | None = None
 
 
 def build_manifest(
@@ -88,6 +93,11 @@ def build_manifest(
             "image_role": configuration.image_role,
             "sizes": configuration.sizes,
             "fallback_format": configuration.fallback_format,
+            "asset_path": configuration.asset_path,
+            "alt_text": configuration.alt_text,
+            "decorative": configuration.decorative,
+            "preload": configuration.preload,
+            "code_targets": configuration.code_targets or [],
         },
         "assets": ordered_assets,
         "default_asset_id": default_asset["asset_id"],

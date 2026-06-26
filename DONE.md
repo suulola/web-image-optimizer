@@ -105,3 +105,18 @@ This file records what has been completed after each implementation iteration. K
 - Added code generation, README, package-limit, ZIP-content, duplicate-finalization, and synthetic-job tests.
 - Verified Prompt 6 before starting Prompt 7: Ruff, mypy, manifest unit tests, and worker task registration passed.
 - Verified Prompt 7: codegen unit tests pass (`10 passed`), full local test suite passes (`167 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, live API readiness passes, worker task registration passes, and container conversion-to-ZIP packaging smoke passes.
+
+## 2026-06-26 — Prompt 08: Job Lifecycle API
+
+- Added sanitized job status polling at `GET /api/v1/jobs/{job_id}` with state-specific response shapes, UI stage mapping, and polling interval constants.
+- Added preview streaming at `GET /api/v1/jobs/{job_id}/preview` using the generated WebP preview only.
+- Added conversion submission at `POST /api/v1/jobs/{job_id}/conversion` with server-side validation, normalization, idempotency, immutable configuration storage, configuration hashing, and conversion task enqueueing.
+- Added cancellation at `POST /api/v1/jobs/{job_id}/cancel` with state guards and packaging rejection.
+- Added retry at `POST /api/v1/jobs/{job_id}/retry` for retryable failed jobs with source-existence, expiration, budget, idempotency, and enqueue checks.
+- Added public manifest retrieval at `GET /api/v1/jobs/{job_id}/manifest` with storage references and internal hashes removed.
+- Added code preview rendering at `POST /api/v1/jobs/{job_id}/code` using the canonical Prompt 07 generator without persisting preview inputs.
+- Added signed download URL issuance at `POST /api/v1/jobs/{job_id}/downloads` for individual assets and ZIP packages.
+- Carried asset path, alt text, decorative flag, preload preference, and code targets through validated conversion configuration into manifests and ZIP example generation.
+- Added integration tests for ready status/preview, conversion idempotency/conflict, width/variant validation, transparent JPEG background validation, cancel guards, retry, public manifest sanitization, code preview, signed downloads, expiration, and cross-session authorization.
+- Verified Prompt 7 before starting Prompt 8: codegen unit tests passed (`10 passed`) and Ruff passed.
+- Verified Prompt 8: lifecycle API integration tests pass (`9 passed`), full local test suite passes (`176 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, Docker API/worker rebuild succeeds, live API readiness passes, and worker task registration passes.
