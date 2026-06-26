@@ -26,8 +26,4 @@ def healthcheck() -> str:
     return "ok"
 
 
-@celery_app.task(name="web_image_optimizer.analysis.analyze_source")  # type: ignore[untyped-decorator]
-def analyze_source_placeholder(job_id: str) -> str:
-    """Prompt 05 replaces this placeholder with source analysis implementation."""
-
-    return f"analysis placeholder queued for {job_id}"
+import web_image_optimizer.analysis.tasks as _analysis_tasks  # noqa: E402,F401

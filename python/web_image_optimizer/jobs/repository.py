@@ -196,6 +196,9 @@ class JobRepository:
             return True
         return False
 
+    def has_current_lease(self, job_id: str, attempt_id: str) -> bool:
+        return bool(self.redis.get(self.lease_key(job_id)) == attempt_id)
+
     def release_lease(self, job_id: str, attempt_id: str) -> bool:
         result = int(self.redis.eval(_RELEASE_LEASE_SCRIPT, 1, self.lease_key(job_id), attempt_id))
         if result == 1:

@@ -49,3 +49,22 @@ This file records what has been completed after each implementation iteration. K
 - Verified Prompt 4 API integration tests pass: `8 passed`.
 - Verified the full test suite passes: `143 passed, 3 skipped`.
 - Rebuilt the Docker stack and verified live `/health/ready` and `/api/v1/config`.
+
+## 2026-06-26 — Prompt 05: Source Analysis Worker
+
+- Added the Celery source-analysis task registered as `web_image_optimizer.analysis.analyze_source`.
+- Added analysis lease acquisition and stale-lease guarding before writing analysis results or failure state.
+- Added quarantine-source download into worker temporary storage and pyvips-based static JPEG, PNG, and WebP decoding.
+- Added container-level animated/unsupported detection before the supported-static-format gate, including animated GIF/WebP/APNG handling and static GIF rejection.
+- Added source validation for decoded dimensions and pixel limits.
+- Added canonical source analysis fields: decoded format, width, height, aspect ratio, alpha presence, meaningful transparency, color profile marker, and animation flag.
+- Added bounded WebP preview generation and upload to `jobs/{job_id}/preview/preview.webp`.
+- Added deterministic recommendation engine for source classification, format defaults, responsive widths, quality defaults, reason codes, and user-facing recommendation messages.
+- Added failed-analysis handling for `animated_image`, `unsupported_format`, `source_unreadable`, and `source_too_large`, including cleanup scheduling metadata.
+- Updated the worker to register the real analysis task instead of the Prompt 04 placeholder.
+- Updated the conversion pipeline file loader to support random-access loading for analysis paths that need repeated reads.
+- Added unit tests for recommendation rules, width examples, classification, quality defaults, and messages.
+- Added integration tests for successful JPEG analysis, transparent PNG recommendations, corrupt source failure, animated GIF/WebP failure, static GIF rejection, and preview creation.
+- Verified recommendation unit tests pass: `10 passed`.
+- Verified the local full test suite passes: `153 passed, 4 skipped` where skipped tests require native host libvips.
+- Rebuilt the Docker API and worker images and verified source analysis end-to-end inside the worker container against Redis and MinIO.

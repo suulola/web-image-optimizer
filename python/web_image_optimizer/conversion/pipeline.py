@@ -25,8 +25,8 @@ class ProcessingPipeline:
     def load_from_buffer(self, buffer: bytes) -> Any:
         return self._pyvips.Image.new_from_buffer(buffer, "", access="sequential").autorot()
 
-    def load_from_file(self, path: str) -> Any:
-        return self._pyvips.Image.new_from_file(path, access="sequential").autorot()
+    def load_from_file(self, path: str, *, access: str = "sequential") -> Any:
+        return self._pyvips.Image.new_from_file(path, access=access).autorot()
 
     def resize_to_width(self, image: Any, target_width: int) -> Any:
         if target_width < 1:
