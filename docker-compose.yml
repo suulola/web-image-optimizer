@@ -52,7 +52,9 @@ services:
         mc alias set local http://minio:9000
         "$${S3_ACCESS_KEY_ID}" "$${S3_SECRET_ACCESS_KEY}" &&
         mc mb --ignore-existing "local/$${S3_BUCKET}" &&
-        mc anonymous set none "local/$${S3_BUCKET}"
+        mc anonymous set none "local/$${S3_BUCKET}" &&
+        (mc ilm rule add --expire-days 3 "local/$${S3_BUCKET}/quarantine/" || true) &&
+        (mc ilm rule add --expire-days 3 "local/$${S3_BUCKET}/jobs/" || true)
     environment:
       S3_BUCKET: ${S3_BUCKET:-web-image-optimizer}
       S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-web-image-optimizer}
@@ -83,6 +85,12 @@ services:
       MAX_GENERATED_IMAGE_BYTES: ${MAX_GENERATED_IMAGE_BYTES:-268435456}
       MAX_JOB_ARTIFACT_BYTES: ${MAX_JOB_ARTIFACT_BYTES:-536870912}
       RETENTION_SECONDS: ${RETENTION_SECONDS:-86400}
+      FAILED_ARTIFACT_RETENTION_SECONDS: ${FAILED_ARTIFACT_RETENTION_SECONDS:-900}
+      ABANDONED_ANALYZED_SECONDS: ${ABANDONED_ANALYZED_SECONDS:-86400}
+      TOMBSTONE_RETENTION_SECONDS: ${TOMBSTONE_RETENTION_SECONDS:-172800}
+      CLEANUP_LOCK_TTL_MS: ${CLEANUP_LOCK_TTL_MS:-120000}
+      STALE_QUEUED_SECONDS: ${STALE_QUEUED_SECONDS:-60}
+      MAX_PROCESSING_ATTEMPTS: ${MAX_PROCESSING_ATTEMPTS:-3}
       UPLOAD_RESERVATION_SECONDS: ${UPLOAD_RESERVATION_SECONDS:-1800}
       ANALYSIS_LEASE_TTL_MS: ${ANALYSIS_LEASE_TTL_MS:-300000}
       CONVERSION_LEASE_TTL_MS: ${CONVERSION_LEASE_TTL_MS:-300000}
@@ -114,6 +122,27 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.worker
+    environment: *backend-environment
+    depends_on:
+      redis:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  beat:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.worker
+    command:
+      [
+        "celery",
+        "--app",
+        "services.worker.main:celery_app",
+        "beat",
+        "--loglevel=INFO",
+        "--schedule=/tmp/celerybeat-schedule",
+      ]
     environment: *backend-environment
     depends_on:
       redis:

@@ -45,5 +45,7 @@ def validate_transition(
 
     if current_state == JobState.FAILED and target_state == JobState.QUEUED:
         return retry_authorized
+    if current_state == JobState.PROCESSING and target_state == JobState.QUEUED:
+        return retry_authorized
 
     return target_state in ALLOWED_TRANSITIONS[current_state]

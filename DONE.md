@@ -120,3 +120,18 @@ This file records what has been completed after each implementation iteration. K
 - Added integration tests for ready status/preview, conversion idempotency/conflict, width/variant validation, transparent JPEG background validation, cancel guards, retry, public manifest sanitization, code preview, signed downloads, expiration, and cross-session authorization.
 - Verified Prompt 7 before starting Prompt 8: codegen unit tests passed (`10 passed`) and Ruff passed.
 - Verified Prompt 8: lifecycle API integration tests pass (`9 passed`), full local test suite passes (`176 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, Docker API/worker rebuild succeeds, live API readiness passes, and worker task registration passes.
+
+## 2026-06-26 — Prompt 09: Cleanup, Retention & Counter
+
+- Added the cleanup worker module with Celery tasks for artifact cleanup and stale-job reconciliation.
+- Added Celery Beat schedules for cleanup every 5 minutes and stale-job reconciliation every 1 minute.
+- Added a Docker `beat` service and configured its schedule file under `/tmp` for the non-root container user.
+- Added cleanup retention settings for failed artifacts, abandoned analyzed jobs, tombstones, cleanup locks, stale queued jobs, and max processing attempts.
+- Added repository cleanup helpers for safe job iteration, per-job cleanup locks, sensitive-field removal, and minimal expired tombstone replacement.
+- Added cleanup behavior for expired completed jobs, failed/cancelled jobs due for cleanup, abandoned uploads, abandoned analyzed jobs, stale queued jobs, and stale processing jobs.
+- Added the public processed-image counter endpoint at `GET /api/v1/stats/images-processed`.
+- Updated expired job status copy to return the Prompt 09 safe message without asset details or download links.
+- Added MinIO best-effort 72-hour lifecycle rules for `quarantine/` and `jobs/` prefixes and documented the object-storage lifecycle policy.
+- Added integration tests for completed-job cleanup, failed-job cleanup, abandoned uploads, cleanup idempotency, stale processing requeue, stats endpoint success/failure isolation, and public synthetic-flag protection.
+- Verified Prompt 8 before starting Prompt 9: lifecycle API integration tests passed (`9 passed`) and Ruff passed.
+- Verified Prompt 9: cleanup/counter integration tests pass (`6 passed`), full local test suite passes (`182 passed, 5 skipped`), Ruff check/format check pass, mypy passes, `git diff --check` passes, Docker API/worker/beat rebuild succeeds, live API readiness passes, stats endpoint responds, and cleanup task registration passes.

@@ -589,7 +589,7 @@ def _status_response(job_id: str, job: Job) -> dict[str, Any]:
     elif state == JobState.CANCELLED:
         body["message"] = "The job was cancelled."
     elif state == JobState.EXPIRED:
-        body["message"] = "This job has expired and its temporary files are no longer available."
+        body["message"] = "These files have expired and were automatically deleted."
 
     return body
 

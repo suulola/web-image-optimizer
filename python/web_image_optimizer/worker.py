@@ -17,6 +17,16 @@ celery_app.conf.update(
     accept_content=["json"],
     worker_prefetch_multiplier=1,
     task_acks_late=True,
+    beat_schedule={
+        "run-cleanup-every-5-minutes": {
+            "task": "web_image_optimizer.cleanup.run_cleanup",
+            "schedule": 300.0,
+        },
+        "reconcile-stale-jobs-every-minute": {
+            "task": "web_image_optimizer.cleanup.reconcile_stale_jobs",
+            "schedule": 60.0,
+        },
+    },
 )
 
 
@@ -28,3 +38,4 @@ def healthcheck() -> str:
 
 import web_image_optimizer.analysis.tasks as _analysis_tasks  # noqa: E402,F401
 import web_image_optimizer.conversion.tasks as _conversion_tasks  # noqa: E402,F401
+import web_image_optimizer.jobs.cleanup as _cleanup_tasks  # noqa: E402,F401

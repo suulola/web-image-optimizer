@@ -17,6 +17,36 @@ DEFAULT_MANIFEST_VERSION = "0.1"
 DEFAULT_TEMPLATE_VERSION = "0.1"
 COUNTER_KEY = "stats:images_processed"
 COUNTER_CACHE_KEY = "stats:images_processed:cache"
+SENSITIVE_JOB_FIELDS = {
+    "owner_session_hash",
+    "source_display_filename",
+    "declared_size",
+    "declared_media_type",
+    "upload_expires_at",
+    "source_object_key",
+    "source_size_bytes",
+    "source_sha256",
+    "source_uploaded_at",
+    "analysis_json",
+    "recommendations_json",
+    "preview_object_key",
+    "preview_size_bytes",
+    "validated_configuration_json",
+    "configuration_hash",
+    "manifest_object_key",
+    "manifest_object_ref",
+    "manifest_json",
+    "manifest_size_bytes",
+    "package_object_ref",
+    "package_size_bytes",
+    "failure_detail",
+    "lease_attempt_id",
+    "lease_expires_at",
+    "progress_completed_units",
+    "progress_total_units",
+    "progress_percent",
+    "generated_image_bytes",
+}
 
 
 class JobConflictError(RuntimeError):
@@ -260,6 +290,53 @@ class JobRepository:
         public_fields.pop("synthetic_test_job", None)
         return self.create_job(session_hash, display_filename, declared_size)
 
+    def iter_jobs(self) -> list[Job]:
+        return self._iter_jobs()
+
+    def acquire_cleanup_lock(self, job_id: str, ttl_ms: int = 120_000) -> bool:
+        if ttl_ms < 1:
+            raise ValueError("ttl_ms must be positive")
+        return bool(self.redis.set(self.cleanup_lock_key(job_id), "true", nx=True, px=ttl_ms))
+
+    def release_cleanup_lock(self, job_id: str) -> None:
+        self.redis.delete(self.cleanup_lock_key(job_id))
+
+    def replace_with_expired_tombstone(
+        self,
+        job_id: str,
+        *,
+        expires_at: str | None = None,
+        ttl_seconds: int | None = None,
+    ) -> Job:
+        existing = self.get_job(job_id)
+        timestamp = expires_at or (existing.get("expires_at") if existing is not None else None)
+        if not timestamp:
+            timestamp = utc_now()
+        self.redis.delete(self.job_key(job_id))
+        self.redis.hset(
+            self.job_key(job_id),
+            mapping={
+                "schema_version": SCHEMA_VERSION,
+                "job_id": job_id,
+                "state": JobState.EXPIRED.value,
+                "expires_at": timestamp,
+            },
+        )
+        if ttl_seconds is not None and ttl_seconds > 0:
+            self.redis.expire(self.job_key(job_id), ttl_seconds)
+        job = self.get_job(job_id)
+        if job is None:  # pragma: no cover - defensive guard
+            raise JobConflictError("Job tombstone could not be written")
+        return job
+
+    def remove_sensitive_fields(self, job_id: str) -> None:
+        self.redis.hdel(self.job_key(job_id), *sorted(SENSITIVE_JOB_FIELDS))
+        self.redis.delete(self.lease_key(job_id), self.cancel_key(job_id))
+
+    @staticmethod
+    def cleanup_lock_key(job_id: str) -> str:
+        return f"job:{job_id}:cleanup"
+
     @staticmethod
     def job_key(job_id: str) -> str:
         return f"job:{job_id}"
@@ -276,7 +353,7 @@ class JobRepository:
         jobs: list[Job] = []
         for raw_key in self.redis.scan_iter("job:*"):
             key = str(raw_key)
-            if key.endswith(":lease") or key.endswith(":cancel"):
+            if key.endswith(":lease") or key.endswith(":cancel") or key.endswith(":cleanup"):
                 continue
             fields = self.redis.hgetall(key)
             if fields:

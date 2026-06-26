@@ -20,6 +20,7 @@ from web_image_optimizer.api.health import router as health_router
 from web_image_optimizer.api.routes.config import router as config_router
 from web_image_optimizer.api.routes.jobs import router as jobs_router
 from web_image_optimizer.api.routes.session import router as session_router
+from web_image_optimizer.api.routes.stats import router as stats_router
 
 app = FastAPI(title="Web Image Optimizer API", version="0.1.0")
 
@@ -71,6 +72,7 @@ api_v1 = APIRouter(prefix="/api/v1")
 api_v1.include_router(session_router)
 api_v1.include_router(config_router)
 api_v1.include_router(jobs_router)
+api_v1.include_router(stats_router)
 
 app.include_router(health_router)
 app.include_router(api_v1)

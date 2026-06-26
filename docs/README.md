@@ -16,6 +16,7 @@ This folder is the authoritative MVP specification for Web Image Optimizer.
 7. [Screen-Level UX Specification](./screen-level-ux-specification.md) — screen content, interaction, responsive, validation, and accessibility behavior
 8. [Technical System Specification](./technical-system-specification.md) — architecture, APIs, processing, storage, authorization, security, retention, and operations
 9. [Test Plan and Test-Image Matrix](./test-plan-and-test-image-matrix.md) — fixtures, verification strategy, release evidence, and launch gates
+10. [Storage Lifecycle Policy](./storage-lifecycle-policy.md) — application cleanup and object-storage defense-in-depth retention rules
 
 ## MVP baseline
 

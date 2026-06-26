@@ -6,6 +6,7 @@ from fastapi import Depends, Request
 
 from web_image_optimizer.api.errors import ProblemException
 from web_image_optimizer.config import Settings, get_settings
+from web_image_optimizer.jobs.counter import CounterRepository
 from web_image_optimizer.jobs.idempotency import IdempotencyRepository
 from web_image_optimizer.jobs.repository import Job, JobRepository
 from web_image_optimizer.jobs.session import SessionRepository
@@ -28,6 +29,10 @@ def get_session_repository() -> SessionRepository:
 
 def get_idempotency_repository() -> IdempotencyRepository:
     return IdempotencyRepository()
+
+
+def get_counter_repository() -> CounterRepository:
+    return CounterRepository()
 
 
 def get_storage_client() -> S3StorageClient:

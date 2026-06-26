@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     max_generated_image_bytes: int = 268_435_456
     max_job_artifact_bytes: int = 536_870_912
     retention_seconds: int = 86_400
+    failed_artifact_retention_seconds: int = 900
+    abandoned_analyzed_seconds: int = 86_400
+    tombstone_retention_seconds: int = 172_800
+    cleanup_lock_ttl_ms: int = 120_000
+    stale_queued_seconds: int = 60
+    max_processing_attempts: int = 3
     upload_reservation_seconds: int = 1_800
     upload_spool_memory_bytes: int = 1_048_576
     analysis_lease_ttl_ms: int = 300_000
