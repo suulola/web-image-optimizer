@@ -1,0 +1,26 @@
+# Web Image Optimizer
+
+Web Image Optimizer is a Next.js, FastAPI, Celery, Redis, and S3-compatible application that converts one static JPEG, PNG, or WebP source into optimized responsive image assets, generated integration code, and a temporary downloadable package.
+
+## Development workflow
+
+- Start the complete environment: `docker compose up --build`
+- Run Python tests: `uv run pytest`
+- Run the frontend locally: `npm run dev`
+- Lint Python: `uv run ruff check python/ apps/api services/worker tests`
+- Format Python: `uv run ruff format python/ apps/api services/worker tests`
+- Lint the frontend: `npm run lint`
+- Format the frontend: `npm run format`
+
+## Architecture
+
+- `apps/web`: Next.js App Router frontend
+- `apps/api`: FastAPI process; public HTTP API only
+- `services/worker`: separate Celery worker process
+- `python/web_image_optimizer`: shared Python application package
+- Redis: persistent job state, grants, queue, leases, and durable counter
+- MinIO/S3: private temporary source and output objects
+
+The API must never run CPU-heavy image conversion. Workers must not expose public routes.
+
+The authoritative product specification is in `docs/`. Start with [docs/README.md](docs/README.md) for document precedence and the MVP baseline. Run implementation prompts from [prompts/README.md](prompts/README.md) in order.

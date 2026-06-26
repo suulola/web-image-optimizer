@@ -1,0 +1,20 @@
+{
+  "name": "web-image-optimizer",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @web-image-optimizer/web",
+    "build": "npm run build --workspace @web-image-optimizer/web",
+    "lint": "npm run lint --workspace @web-image-optimizer/web",
+    "format": "npm run format --workspace @web-image-optimizer/web",
+    "format:check": "npm run format:check --workspace @web-image-optimizer/web"
+  },
+  "engines": {
+    "node": "24.18.0",
+    "npm": "11.13.0"
+  },
+  "packageManager": "npm@11.13.0"
+}
