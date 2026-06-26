@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     upload_reservation_seconds: int = 1_800
     upload_spool_memory_bytes: int = 1_048_576
     analysis_lease_ttl_ms: int = 300_000
+    conversion_lease_ttl_ms: int = 300_000
+    conversion_soft_limit_seconds: int = 90
+    conversion_hard_limit_seconds: int = 120
     preview_max_width: int = 800
     preview_max_bytes: int = 200_000
     width_presets: list[int] = [400, 800, 1200, 1600]

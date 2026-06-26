@@ -68,3 +68,26 @@ This file records what has been completed after each implementation iteration. K
 - Verified recommendation unit tests pass: `10 passed`.
 - Verified the local full test suite passes: `153 passed, 4 skipped` where skipped tests require native host libvips.
 - Rebuilt the Docker API and worker images and verified source analysis end-to-end inside the worker container against Redis and MinIO.
+
+## 2026-06-26 — Prompt 06: Conversion Worker
+
+- Added the Celery conversion task registered as `web_image_optimizer.conversion.run_conversion`.
+- Added immutable conversion-configuration loading from the job record, including formats, widths, quality, JPEG background, upscaling confirmations, image role, and sizes.
+- Added conversion lease acquisition and stale-lease checks before state commits.
+- Added resource-limit validation for maximum unique widths and format-width variants.
+- Added queued-to-processing transition, progress tracking, and generated-image byte tracking.
+- Added source download from quarantine storage and canonical pyvips loading with orientation applied.
+- Added format × width processing where every resize derives from the canonical source image.
+- Added deterministic asset IDs from job ID, configuration hash, format, and width.
+- Added safe output filename generation and S3 upload to `jobs/{job_id}/outputs/{asset_id}/{safe-filename}`.
+- Added output verification for object existence, positive byte size, decodability, expected dimensions, and expected format signature.
+- Added cooperative cancellation before processing and before packaging, with partial-output cleanup.
+- Added generated-image byte-limit failure handling with partial-output and manifest cleanup.
+- Added manifest builder utilities for fallback selection, default asset selection, asset ordering, and progress calculations.
+- Added canonical internal manifest draft upload to `jobs/{job_id}/manifest/manifest.json`.
+- Added a packaging interface that intentionally reports `packaging_not_implemented` until Prompt 07 implements ZIP packaging and final completion.
+- Added unit tests for fallback selection, asset ordering, and progress calculation.
+- Added integration tests for JPEG conversion, transparent PNG-to-JPEG flattening, cancellation, resource-limit rejection, and output-limit failure.
+- Verified manifest unit tests pass: `4 passed`.
+- Verified the local full test suite passes: `157 passed, 5 skipped` where skipped tests require native host libvips.
+- Rebuilt the Docker API and worker images and verified conversion end-to-end inside the worker container against Redis and MinIO.

@@ -27,3 +27,4 @@ def healthcheck() -> str:
 
 
 import web_image_optimizer.analysis.tasks as _analysis_tasks  # noqa: E402,F401
+import web_image_optimizer.conversion.tasks as _conversion_tasks  # noqa: E402,F401
