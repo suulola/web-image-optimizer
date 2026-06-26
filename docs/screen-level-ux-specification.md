@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -532,6 +532,7 @@ Show:
 - Selected-width list
 - Calculated heights
 - Variant count
+- Active limits for unique widths and generated variants
 
 Each selected width displays:
 
@@ -570,6 +571,8 @@ Confirmed upscaled widths display a persistent **Upscaled** warning marker.
 - One width: valid with information that `srcset` may offer limited benefit
 - Closely spaced widths: optional non-blocking efficiency warning
 - Width beyond service limits: blocking field error
+- More than the configured unique-width limit: blocking error
+- A format or width change that would exceed the configured variant limit: blocking error with the calculated count
 
 Section summary example:
 
@@ -1055,11 +1058,12 @@ Show:
 
 - The generated dimensions
 - Selected `sizes`
-- Role-appropriate priority behavior
+- `fetchPriority="high"` for Hero/LCP by default
+- `preload` only when the user explicitly selected preload
 - Explanation that `next/image` performs runtime optimization
 - Explanation that generated static AVIF and WebP files are not automatically consumed as a `<picture>` source set
 
-Do not imply a framework capability that the selected Next.js version does not support.
+Do not combine `preload` with `loading` or `fetchPriority`, and do not emit a deprecated `priority` prop for the pinned Next.js version.
 
 ### 9.15 Tailwind guidance
 
@@ -1365,86 +1369,15 @@ Use assertive announcements only for blocking errors requiring immediate attenti
 
 ## 14. Content and terminology
 
-### 14.1 Preferred terms
+**Preferred terms:** Source image, generated asset, image pack, responsive width, output format, transparency. Avoid unexplained jargon (codec, quantizer, object key).
 
-Use:
+**Action labels:** Use specific verbs — Choose image, Cancel upload, Add width, Convert image, Download all, Copy code, Optimize another image. Avoid vague labels (Submit, Continue, Done, OK).
 
-- Source image
-- Generated asset
-- Image pack
-- Responsive width
-- Output format
-- Transparency
-- File expires
-- Uploaded and generated files
-
-Avoid unexplained terms such as:
-
-- Codec
-- Chroma subsampling
-- Quantizer
-- Raster pipeline
-- Object key
-- Capability token
-
-Technical terms may appear in advanced guidance only when defined.
-
-### 14.2 Action labels
-
-Use specific verbs:
-
-- Choose image
-- Cancel upload
-- Add width
-- Convert image
-- Cancel processing
-- Download all
-- Download {filename}
-- Copy code
-- Optimize another image
-
-Avoid vague labels:
-
-- Submit
-- Continue, when the destination is unclear
-- Done
-- Yes
-- OK
-
-### 14.3 Factual claims
-
-The UI must not claim:
-
-- Guaranteed file-size savings
-- Guaranteed visual quality
-- Universal browser compatibility
-- Instant deletion when retention is 24 hours
-- Permanent storage
-- AI understanding of image content
-- Real progress when only stages are known
+**Factual claims:** The UI must not claim guaranteed savings, guaranteed quality, universal compatibility, instant deletion, permanent storage, AI understanding, or fabricated progress.
 
 ## 15. Analytics boundaries
 
-UI analytics may record:
-
-- Screen viewed
-- Upload started, completed, cancelled, or validation failed
-- Configuration section completed
-- Conversion submitted, completed, failed, or cancelled
-- Code type copied
-- Individual or package download initiated
-- Expired state viewed
-
-Analytics must not include:
-
-- Image bytes or preview
-- Original filename
-- EXIF or image metadata
-- User-entered alt text
-- User-entered asset paths or `sizes`
-- Signed URLs
-- Job access tokens
-- Internal storage references
+Track lifecycle events (screen views, upload, conversion, copy, download) without image content, filenames, metadata, user-entered text, signed URLs, or access tokens.
 
 ## 16. Screen-state matrix
 
@@ -1507,58 +1440,16 @@ Analytics must not include:
 - Lost access does not confirm whether another job exists.
 - Every terminal state offers a safe route to start again.
 
-## 18. Design and implementation handoff
+## 18. Handoff and validation
 
-Before frontend implementation begins, the team should produce:
+**Before implementation:** Produce wireframes for all screens, component-state definitions, content review, keyboard-flow walkthrough, and screen-reader annotations.
 
-- Low-fidelity wireframes for all five screens
-- Desktop and mobile Configure layouts
-- Component states for format cards, progressive sections, warnings, dialogs, tables/cards, tabs, and code panels
-- Content review for all required messages
-- Keyboard-flow walkthrough
-- Screen-reader annotation for dynamic states
-- Responsive asset-table prototype
+**Before release:** Validate with usability tests, keyboard-only and screen-reader completion, mobile browsers, 200% zoom, slow-network simulation, and expiration/lost-access scenarios.
 
-Before release, validate the specification with:
+## 19. UX decisions recorded
 
-- First-time-user usability tests
-- Keyboard-only completion
-- Screen-reader completion
-- Mobile Safari and Android Chrome completion
-- 200% zoom and 320-pixel viewport checks
-- Slow-network upload and polling simulations
-- Expiration, lost-access, and signed-download renewal tests
+Key decisions: upload/analysis are landing-screen states (not separate routes); 6 progressive Configure sections; desktop uses main+sidebar layout, mobile uses stacked collapsible sections; format cards use checkbox semantics; image role uses radio group; JPEG transparency is inline, upscaling uses a dialog; cancellation disabled during Packaging; results group by width by default; exact expiration time (countdowns optional); logo/icon defaults to eager.
 
-## 19. Decisions recorded
+## 20. Visual-design decisions (deferred)
 
-This specification records these UX decisions:
-
-- Upload and source analysis are states of the landing screen, not separate primary screens.
-- Configuration uses six progressive sections.
-- Desktop Configure uses a main form with a supporting preview/summary column.
-- Mobile Configure uses stacked, collapsible sections.
-- Format selection uses multi-select cards with checkbox semantics.
-- Image role uses a radio group.
-- JPEG transparency handling is inline; upscaling uses a confirmation dialog.
-- Cancellation is unavailable during Packaging.
-- Safe transient processing failures retry automatically before a terminal error is shown.
-- Results group assets by width by default for format comparison.
-- Results use shared editable code preferences above accessible code tabs.
-- Exact expiration time is primary; countdowns are optional.
-- Logo/icon defaults to eager loading because placement is commonly above the fold.
-
-## 20. Remaining visual-design decisions
-
-The following belong to visual design rather than product behavior:
-
-- Brand name styling and logo treatment
-- Color palette
-- Typography family and scale
-- Border radius, shadow, and elevation system
-- Illustration or icon style
-- Exact spacing tokens
-- Desktop breakpoint values
-- Table density
-- Syntax-highlighting theme
-
-These choices must preserve the hierarchy, states, accessibility, and behavior defined in this specification.
+Brand styling, color palette, typography, spacing tokens, breakpoints, table density, and syntax-highlighting theme are visual design choices that must preserve the hierarchy, states, and accessibility defined here.

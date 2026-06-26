@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.2  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -62,381 +62,75 @@ If the product produces converted images but does not explain how to implement t
 
 ### 4.1 Upload and validation
 
-#### Included
+**Included:** Drag-and-drop and file-picker upload, one JPEG/PNG/WebP per job, content-based validation, configurable limits (25 MiB displayed as 25 MB / 12,000 px / 80 MP defaults), corrupt and animated detection, progress, cancellation.
 
-- Drag-and-drop upload
-- Standard file-picker upload
-- One source image per job
-- JPEG input
-- PNG input
-- WebP input
-- Validation using decoded file contents
-- Configurable upload, dimension, and pixel-count limits
-- Corrupt-file detection
-- Animated-image detection and rejection
-- Upload progress
-- Upload cancellation where supported
-- Clear validation errors
-
-#### Default limits
-
-- Maximum file size: 25 MB
-- Maximum width or height: 12,000 pixels
-- Maximum decoded image size: 80 megapixels
-
-#### Excluded
-
-- Multiple-file upload
-- Folder upload
-- Upload by remote URL
-- HEIC or HEIF input
-- TIFF input
-- PSD input
-- PDF input
-- SVG input
-- GIF input beyond detecting and rejecting it
-- Clipboard paste
-- Camera capture
+**Excluded:** Multiple/folder/URL upload, HEIC/TIFF/PSD/PDF/SVG/GIF input, clipboard paste, camera capture.
 
 ### 4.2 Source analysis
 
-#### Included
+**Included:** Format, dimensions, aspect ratio, EXIF orientation, alpha detection, animation detection, color profile, preview, rule-based photo/graphic classification (advisory only).
 
-- File format
-- Filename
-- File size
-- Width and height
-- Aspect ratio
-- EXIF orientation
-- Alpha-channel detection
-- Animation detection
-- Color profile inspection when available
-- Preview image
-
-#### Included as a simple rule-based capability
-
-- Likely photograph versus likely graphic recommendation
-
-This classification is advisory. The user remains able to choose any technically valid output.
-
-#### Excluded
-
-- AI-based image classification
-- Subject detection
-- Face detection
-- Automatic focal-point detection
-- Content moderation
-- Duplicate-image detection
-- Visual quality scoring
+**Excluded:** AI classification, subject/face detection, focal-point detection, content moderation, quality scoring.
 
 ### 4.3 Output formats
 
-#### Included
+**Included:** AVIF, WebP, JPEG, PNG; multiple formats per job; transparency preservation; JPEG background color for transparent input; format-specific guidance.
 
-- AVIF
-- WebP
-- JPEG
-- PNG
-- Multiple selected formats in one job
-- Transparency preservation where supported
-- Configurable background color when flattening transparency into JPEG
-- Format-specific explanatory text
-- Format recommendations based on source properties
-
-#### Excluded
-
-- SVG generation
-- SVG sanitization
-- JPEG XL
-- GIF output
-- Animated WebP
-- Animated AVIF
-- MP4
-- WebM
-- Other video formats
+**Excluded:** SVG, JPEG XL, GIF, animated formats, video (MP4/WebM).
 
 ### 4.4 Responsive resizing
 
-#### Included
+**Included:** Presets at 400/800/1200/1600 px, custom widths, auto height calculation, aspect-ratio preservation, high-quality downsampling, dedup/sort, no upscaling by default (explicit confirmation required), and configurable defaults of 8 unique widths and 32 generated variants.
 
-- Preset widths: 400, 800, 1200, and 1600 pixels
-- Custom width entry
-- Multiple widths per job
-- Automatic output-height calculation
-- Aspect-ratio preservation
-- High-quality downsampling
-- Automatic duplicate removal
-- Width sorting
-- No upscaling by default
-- Optional upscaling after an explicit warning
-- Removal of preset widths larger than the source
-
-#### Excluded
-
-- Manual cropping
-- Smart cropping
-- Art-direction crops
-- Per-breakpoint aspect ratios
-- Focal-point controls
-- Height-based resizing
-- Fill, contain, or cover canvas controls
-- AI super-resolution
+**Excluded:** Cropping (manual, smart, art-direction), focal-point controls, height-based resizing, fill/contain/cover, AI super-resolution.
 
 ### 4.5 Quality and optimization
 
-#### Included
+**Included:** Quality presets (Balanced default: AVIF 50, WebP 75, JPEG 80, PNG lossless), optional numeric override, metadata removal by default, EXIF orientation correction, web-safe color handling.
 
-- Recommended default quality for each lossy format
-- Simple quality presets
-- Optional numeric quality adjustment
-- Metadata removal enabled by default
-- EXIF orientation correction
-- Web-safe color handling
-- PNG lossless compression
-- Format-specific warnings
-
-Generated outputs have unnecessary metadata, including EXIF metadata, removed by default. The MVP does not include per-field EXIF inspection or preservation controls.
-
-Initial defaults:
-
-| Format | MVP default |
-| --- | --- |
-| AVIF | Quality 50 |
-| WebP | Quality 75 |
-| JPEG | Quality 80 |
-| PNG | Lossless optimized compression |
-
-The final values must be confirmed with a representative test-image suite before release.
-
-#### Excluded
-
-- Automatic perceptual quality targeting
-- Side-by-side quality slider
-- Encoder speed controls
-- Chroma subsampling controls
-- Color-profile selection
-- Lossless AVIF controls
-- Lossless WebP controls
-- Format-specific expert settings
-- User-defined metadata preservation
+**Excluded:** Perceptual quality targeting, side-by-side slider, encoder speed/chroma/lossless controls, user-defined metadata preservation. Final defaults require test-image validation before release.
 
 ### 4.6 Image role and loading guidance
 
-#### Included roles
+**Included roles:** Hero/LCP, above-fold, below-fold, logo/icon — with lazy-load, fetch-priority, preload, width/height, alt-text, and SVG guidance.
 
-- Hero or likely LCP image
-- Above-the-fold image
-- Below-the-fold image
-- Logo or icon
-
-#### Included guidance
-
-- Whether to lazy-load
-- Whether to use `fetchpriority="high"`
-- Whether preload may be appropriate
-- Why width and height should be included
-- Why meaningful alt text is required
-- When an original vector asset is preferable
-
-#### Excluded
-
-- Automated Lighthouse analysis
-- Automatic LCP detection from a live website
-- URL-based page auditing
-- Core Web Vitals monitoring
-- Personalized performance scoring
+**Excluded:** Automated Lighthouse/LCP detection, URL auditing, Core Web Vitals monitoring.
 
 ### 4.7 Processing jobs
 
-#### Included
+**Included:** FastAPI API, separate pyvips/libvips worker, Redis queue and state, S3-compatible storage, 10 job states, polling-based updates, retries, timeouts, idempotency, cancellation.
 
-- FastAPI API
-- Separate image-processing worker
-- pyvips and libvips conversion pipeline
-- Redis-backed queue and temporary job state
-- S3-compatible private object storage
-- Job identifier
-- Polling-based job status
-- Explicit job states
-- Retry for selected transient failures
-- Job timeout
-- Idempotency or duplicate-execution protection
-- Status-based progress
-- Cancellation before processing completes where feasible
-
-MVP job states:
-
-- Uploading
-- Analyzing
-- Ready for configuration
-- Queued
-- Processing
-- Packaging
-- Completed
-- Failed
-- Cancelled
-- Expired
-
-#### Excluded
-
-- WebSocket updates
-- Server-sent event updates
-- Priority queues
-- Paid processing tiers
-- Multi-region workers
-- GPU processing
-- User-visible job history
-- User-configurable job retention
-
-Polling is sufficient for the MVP because conversion jobs are short-lived and the additional complexity of persistent realtime connections does not validate the core product assumption.
+**Excluded:** WebSocket/SSE updates, priority queues, paid tiers, multi-region, GPU, job history, user-configurable retention. Polling is sufficient because conversion jobs are short-lived.
 
 ### 4.8 Results and comparison
 
-#### Included
+**Included:** Per-asset metrics (format, dimensions, size, % change), individual + ZIP download, best format per width, warnings, expiration timestamp.
 
-- Original file metadata
-- Generated asset list
-- Filename
-- Format
-- Width and height
-- File size
-- Percentage size reduction
-- Individual download
-- Total generated package size
-- Best-performing generated format at each width
-- Warning when an output is larger than the source
-- Job expiration timestamp
-
-#### Excluded
-
-- Interactive visual comparison slider
-- Structural Similarity Index measurement
-- Perceptual quality metrics
-- Historical comparison across jobs
-- Estimated bandwidth-cost savings
-- Estimated Core Web Vitals improvement
+**Excluded:** Visual comparison slider, SSIM/perceptual metrics, historical comparison, estimated bandwidth/CWV savings.
 
 ### 4.9 Generated code
 
-#### Included
+**Included:** HTML `<picture>` and `<img>`, Next.js `Image`, React component, Tailwind markup — all with `srcset`, `sizes`, role-based loading, preload, copy-to-clipboard, and path/alt-text reminders. Correct JSX attributes (`srcSet`, `fetchPriority`).
 
-- Responsive `picture` markup
-- Responsive `img` markup
-- `srcset`
-- Suggested `sizes`
-- Explicit width and height
-- Role-based loading attributes
-- Optional preload example for hero/LCP use
-- Copy-to-clipboard action
-- Reminder to customize asset paths
-- Reminder to write meaningful alt text
-- Next.js `Image` example
-- Reusable React `picture` component
-- Tailwind-specific HTML and React markup
-- Correct JSX attributes such as `srcSet`, `className`, and `fetchPriority`
-- Explanation of how Next.js runtime optimization relates to the generated static assets
-
-#### Excluded
-
-- Nuxt Image
-- Vue component generation
-- Svelte component generation
-- Astro component generation
-- CSS background-image examples
-- Email-compatible image markup
-- CMS-specific snippets
-
-Standards-based HTML remains the canonical output. Framework-specific examples must be generated from the same job manifest so filenames, dimensions, and loading behavior remain consistent.
+**Excluded:** Vue, Svelte, Astro, Nuxt, CSS background-image, email markup, CMS snippets. All framework examples derive from the same canonical manifest.
 
 ### 4.10 Downloads and packaging
 
-#### Included
+**Included:** Individual asset + complete ZIP download, `images/` and `examples/` directories, README, signed time-limited URLs, 24-hour retention, automatic cleanup.
 
-- Download each generated asset
-- Download a complete ZIP package
-- `images/` directory in the ZIP
-- `examples/` directory in the ZIP
-- Plain-text package README
-- Predictable safe filenames
-- Signed, time-limited download URLs
-- 24-hour default retention
-- Automatic cleanup
-- Next.js, React, and Tailwind examples in the ZIP
-
-#### Excluded
-
-- Permanent hosting
-- Public asset URLs
-- Custom ZIP structure
-- Direct upload to the user's storage provider
-- GitHub repository export
-- Deployment to a CDN
-- Email delivery
+**Excluded:** Permanent hosting, public URLs, custom ZIP structure, direct storage/CDN/GitHub publishing, email delivery.
 
 ### 4.11 Interface and accessibility
 
-#### Included screens
+**Included:** 5 screens (Landing/upload, Configure, Processing, Results, Error/expired), responsive layouts, WCAG 2.2 AA target, keyboard access, screen-reader announcements, privacy statement near upload, processed-image counter.
 
-- Landing and upload
-- Configure
-- Processing
-- Results
-- Error
-- Expired job
-
-#### Included requirements
-
-- Responsive desktop and mobile layouts
-- Keyboard-accessible controls
-- Accessible upload alternative
-- Screen-reader status announcements
-- Clear focus states
-- Labels and descriptions for controls
-- Accessible errors
-- Code copy controls
-- Public count of successfully processed source images
-- Prominent upload-page statement: “Uploaded and generated files are private, temporary, and automatically deleted.”
-- WCAG 2.2 AA target
-
-#### Excluded
-
-- Native mobile application
-- Desktop application
-- Browser extension
-- Localization
-- Dark mode as a release requirement
-- User-selectable themes
+**Excluded:** Native/desktop apps, browser extension, localization, dark mode (launch requirement), themes.
 
 ### 4.12 Privacy, security, and operations
 
-#### Included
+**Included:** Private storage, random keys, content validation, path-traversal prevention, timeouts, rate limiting, signed downloads, worker isolation, secret management, cleanup, structured logs, health checks, monitoring, durable atomic counter.
 
-- Private object storage
-- Random internal storage keys
-- File-signature and decode validation
-- Path traversal prevention
-- Processing timeouts
-- Resource limits
-- Rate limiting
-- Signed downloads
-- Worker isolation
-- Secret management
-- File cleanup
-- Structured application logs
-- Health checks
-- Error monitoring
-- Basic operational metrics
-- Durable atomic processed-image counter
-- Counter persistence across deployments and service restarts
-
-#### Excluded
-
-- Formal compliance certification
-- Enterprise audit logs
-- Customer-managed encryption keys
-- Data residency selection
-- Single sign-on
-- Organization-level policies
+**Excluded:** Formal compliance certification, enterprise audit logs, customer-managed encryption, data residency, SSO.
 
 ## 5. MVP product decisions
 
@@ -650,291 +344,61 @@ Future work is grouped by expected product value and dependency order. Priority 
 
 ### 11.1 Near-term: Version 1.1
 
-These features extend the core workflow without changing the product model substantially.
+Extends the core workflow without changing the product model:
 
-#### Visual before-and-after comparison
-
-Provide an interactive source/output comparison at a selected width and format.
-
-Reason to prioritize:
-
-- Builds trust in quality settings
-- Helps users select compression levels
-
-Constraints:
-
-- Preview must not imply quality at a different rendered size.
-- Large previews must not significantly increase page bandwidth.
-
-#### Saved local presets
-
-Store format, width, quality, and loading preferences in browser storage without requiring an account.
-
-Reason to prioritize:
-
-- Helps repeat users
-- Avoids authentication and persistent backend data
-
-#### HEIC/HEIF input
-
-Allow common phone and design-export images to be used as source files.
-
-Reason to prioritize:
-
-- Expands input usefulness
-
-Constraints:
-
-- Confirm codec licensing and container support.
-- Add orientation and color-profile test coverage.
-
-#### Improved recommendations
-
-Refine the deterministic recommendation rules using observed output size and source characteristics.
-
-Examples:
-
-- Warn when PNG output is substantially larger than WebP.
-- Suggest dropping a format that produces no meaningful savings.
-- Recommend a smaller maximum width based on source dimensions.
-
-#### EXIF privacy controls
-
-Add user-selectable metadata handling:
-
-- Inspect detected EXIF categories before conversion.
-- Clearly identify potentially sensitive location, timestamp, device, owner, and camera serial-number metadata.
-- Offer “strip all metadata” as the recommended default.
-- Allow selective preservation of safe fields when a user explicitly opts in.
-- Show how much metadata contributes to file size where measurable.
-- Confirm in the results whether sensitive metadata was removed.
-
-The system must never display sensitive EXIF values in public logs, analytics, URLs, or the processed-image counter.
+- **Visual comparison:** Interactive before/after at selected width and format
+- **Saved local presets:** Format, width, quality preferences in browser storage (no account)
+- **HEIC/HEIF input:** Common phone/design exports (requires codec licensing review)
+- **Improved recommendations:** Warn on inefficient choices using observed output sizes
+- **EXIF privacy controls:** Inspect and selectively preserve metadata; strip-all remains the default
 
 ### 11.2 Medium-term: Version 1.2–1.x
 
-These features improve repeat usage and support broader development workflows.
+Supports repeat and larger workflows:
 
-#### Batch processing
-
-- Upload multiple source images
-- Apply shared settings
-- Show per-image progress and errors
-- Download one combined package
-
-Dependencies:
-
-- Stronger job manifests
-- Aggregate resource limits
-- Batch cancellation semantics
-- More capable packaging and cleanup
-
-#### Framework code generators
-
-- Vue
-- Svelte
-- Astro
-- Nuxt Image
-
-Each generator must be based on the same canonical job manifest to prevent inconsistent filenames or loading behavior.
-
-#### CSS background-image guidance
-
-Generate `image-set()` examples for cases where a background image is technically necessary.
-
-The interface should continue to recommend semantic `img` or `picture` markup for meaningful content.
-
-#### Advanced quality controls
-
-- Encoder effort/speed
-- Lossless modes
-- Chroma subsampling where supported
-- Sharpen-after-resize
-- Metadata selection
-
-These controls should remain behind an advanced section.
-
-#### Perceptual quality analysis
-
-Show objective or perceptual comparisons between outputs at different quality settings.
-
-Potential uses:
-
-- Recommend a quality target
-- Identify diminishing returns
-- Avoid excessively aggressive compression
-
-#### CLI
-
-Provide the same conversion manifest and output package from a command-line tool.
-
-Dependencies:
-
-- Stable public job configuration schema
-- Reusable conversion core
-- Versioned output manifest
+- **Batch processing:** Multiple source images, shared settings, combined package
+- **Framework generators:** Vue, Svelte, Astro, Nuxt (same canonical manifest)
+- **CSS background-image:** `image-set()` examples
+- **Advanced quality:** Encoder speed, lossless modes, chroma subsampling, sharpen
+- **Perceptual quality analysis:** Objective comparisons to guide quality selection
+- **CLI:** Same conversion pipeline from the command line
 
 ### 11.3 Accounts and durable workflows: Version 2
 
-These features change the data model and introduce long-lived user data.
+Changes the data model — requires database, auth, and billing:
 
-#### User accounts
-
-- Authentication
-- Profile
-- Saved presets
-- Job history
-- Longer retention
-
-#### Saved projects
-
-- Group related assets
-- Re-run a conversion with new settings
-- Compare versions
-- Re-download previous packages
-
-#### Team workspaces
-
-- Shared projects
-- Roles and permissions
-- Team presets
-- Usage visibility
-
-#### Billing and usage plans
-
-- Free limits
-- Paid processing quota
-- Larger files
-- Batch limits
-- Longer retention
-- Priority processing
-
-Dependencies:
-
-- Durable database
-- Authentication
-- Usage metering
-- Billing provider
-- Abuse and refund policies
+- User accounts, saved presets, job history, longer retention
+- Saved projects with re-run and version comparison
+- Team workspaces with roles and permissions
+- Billing and usage plans
 
 ### 11.4 Integrations and publishing: Version 2+
 
-#### Direct publishing
+Requires credential handling, permission scopes, and failure recovery:
 
-- Amazon S3
-- Cloudflare R2
-- Vercel Blob
-- User-selected S3-compatible storage
+- **Direct publishing:** S3, Cloudflare R2, Vercel Blob
+- **CDN/image services:** Cloudinary, imgix, Vercel, Cloudflare Images
+- **CMS:** WordPress, Contentful, Sanity, Strapi
+- **Repository:** GitHub PR, directory export, manifest-based asset replacement
 
-#### CDN and image-service integrations
+### 11.5 New asset types: Version 2+
 
-- Cloudinary
-- imgix
-- Vercel Image Optimization
-- Cloudflare Images
+Each new decoder increases attack surface and test requirements:
 
-#### CMS integrations
-
-- WordPress
-- Contentful
-- Sanity
-- Strapi
-
-#### Repository integrations
-
-- GitHub pull request
-- Download as a repository-ready directory
-- Replace local source assets using a manifest
-
-These integrations require explicit credential handling, permission scopes, auditability, and failure recovery.
-
-### 11.5 New asset types and transformations: Version 2+
-
-#### SVG optimization
-
-- Sanitize untrusted SVG
-- Remove editor metadata
-- Minify paths and markup
-- Preserve accessibility information
-- Display before-and-after size
-
-SVG must use a separate security pipeline from raster images.
-
-#### Animated GIF replacement
-
-- Detect animation
-- Generate MP4
-- Generate WebM
-- Provide accessible `video` markup
-- Optionally generate a poster image
-
-#### Smart crop and focal point
-
-- Manual focal point
-- Attention-based crop suggestion
-- Per-breakpoint art direction
-- Separate mobile and desktop crops
-
-#### Additional input formats
-
-- TIFF
-- PSD preview extraction
-- PDF page rasterization
-- RAW image formats
-
-Each new decoder increases attack surface and test requirements.
+- **SVG optimization** (separate security pipeline)
+- **Animated GIF → MP4/WebM** with poster image
+- **Smart crop and focal point** (manual + attention-based)
+- **Additional inputs:** TIFF, PSD preview, PDF rasterization, RAW formats
 
 ### 11.6 Platform and API: Later
 
-#### Public conversion API
-
-- API keys
-- Versioned endpoints
-- Webhooks
-- Usage quotas
-- Idempotency keys
-- SDKs
-- API documentation
-
-#### On-demand transformation service
-
-Transform and cache images from URL parameters at request time.
-
-This is a distinct product model from the initial upload-and-download workflow and requires:
-
-- CDN integration
-- Cache-key design
-- Origin protection
-- Signed transformation URLs
-- Abuse controls
-- Predictable billing
-
-#### Webhooks
-
-Notify external systems when long-running jobs complete or fail.
-
-#### Multi-region processing
-
-Route uploads and workers by geography for latency, resilience, or data residency.
-
-This should be driven by measured demand rather than added preemptively.
+- **Public API:** Keys, versioned endpoints, webhooks, quotas, SDKs
+- **On-demand transformation:** URL-based, CDN-cached (distinct product model)
+- **Multi-region processing:** Geography-based routing (demand-driven, not preemptive)
 
 ## 12. Future-feature decision framework
 
-A proposed feature should be prioritized using these questions:
-
-1. Does it help users produce better website assets?
-2. Does MVP usage data show demand?
-3. Does it improve conversion completion, download rate, or repeat use?
-4. Can it reuse the existing job manifest and processing pipeline?
-5. Does it add persistent user data?
-6. Does it introduce a new untrusted file decoder?
-7. Does it require third-party credentials?
-8. Does it materially increase CPU, storage, or support costs?
-9. Can it be released independently?
-10. What new failure and cleanup paths does it introduce?
-
-Features that add authentication, billing, durable storage, new media types, or external publishing must receive a separate architecture and security review.
+Prioritize by: user value, MVP usage evidence, pipeline reusability, and whether it introduces persistent data, new decoders, or third-party credentials. Features adding auth, billing, durable storage, new media types, or external publishing require a separate architecture and security review.
 
 ## 13. Proposed roadmap summary
 
@@ -949,13 +413,4 @@ Features that add authentication, billing, durable storage, new media types, or 
 
 ## 14. Scope-change process
 
-Before moving a deferred feature into the MVP:
-
-1. Identify the user problem it solves.
-2. Explain why the current MVP cannot validate the product without it.
-3. Estimate implementation and testing impact.
-4. Identify new security, privacy, and operational risks.
-5. Identify which existing milestone will be delayed.
-6. Update this document and the PRD.
-
-The default decision is to keep the current MVP boundary unless the added feature is necessary for the central upload-to-website-package workflow.
+Moving a deferred feature into the MVP requires: identifying the user problem, justifying why MVP cannot validate without it, estimating implementation/testing impact, assessing new risks, and identifying which milestone is delayed. The default is to keep the current boundary.

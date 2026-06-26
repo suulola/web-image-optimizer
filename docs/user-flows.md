@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -491,6 +491,7 @@ Conversion cannot start with transparent input and JPEG output until a valid bac
    - Sorts values
    - Calculates output heights
    - Shows the total number of variants
+   - Enforces the configured unique-width and variant limits
 5. The user continues.
 
 #### Alternate paths
@@ -498,6 +499,7 @@ Conversion cannot start with transparent input and JPEG output until a valid bac
 - If only one width remains, explain that `srcset` may provide limited benefit.
 - If no width remains selected, block conversion and require at least one width.
 - If a custom width exceeds configured limits, show a field-level error.
+- If the unique-width or generated-variant limit would be exceeded, block conversion and show the active limit.
 
 ### UF-15: Request upscaling
 
@@ -773,10 +775,12 @@ Displayed when the completed output supports a multi-format `picture` example.
    - Generated dimensions
    - Suggested `sizes`
    - The selected role
-   - `priority` only for hero or likely LCP use
+   - `fetchPriority="high"` by default for hero or likely LCP use
+   - `preload` only when the user explicitly selected preload guidance
 4. The application explains:
    - Next.js can perform runtime optimization and format negotiation.
    - Generated static AVIF and WebP assets are most relevant to direct static delivery or custom loader strategies.
+   - `preload` is not combined with `loading` or `fetchPriority`, and deprecated properties are not emitted for the pinned Next.js version.
 5. The user copies the code.
 
 ### UF-31: Copy a React component
@@ -939,110 +943,10 @@ Expiration does not decrement the processed-image counter because it represents 
 - It must not reveal whether a guessed job identifier exists.
 - The user is directed to start again.
 
-## 16. Accessibility behavior across flows
+## 16. Cross-cutting concerns
 
-- Every interactive control has an accessible name.
-- Drag and drop has a keyboard-accessible file-picker equivalent.
-- Validation errors are linked to their fields.
-- Focus moves to the error summary after a blocked submission.
-- Screen changes set focus to the primary page heading.
-- Upload and job-state changes use restrained live announcements.
-- Code tabs use correct tab semantics.
-- Copy confirmation is announced without stealing focus.
-- Tables remain understandable on narrow screens or use an accessible card alternative.
-- Cancellation confirmation is keyboard operable.
-- Color is not the only indicator for format selection, warnings, savings, or failure.
+**Accessibility:** Every control is keyboard operable, screen-reader announced, and not color-dependent. Full specification in the [UX Specification](./screen-level-ux-specification.md) §13.
 
-## 17. Analytics events by flow
+**Analytics:** Privacy-conscious lifecycle events only — no image content, filenames, EXIF, signed URLs, or access tokens. The processed-image counter is an operational aggregate, not an analytics estimate.
 
-Analytics must not contain image contents, original filenames, EXIF values, signed URLs, or temporary access tokens.
-
-| Flow event | When recorded |
-| --- | --- |
-| `landing_viewed` | Landing screen becomes visible |
-| `upload_started` | Upload begins |
-| `upload_cancelled` | User cancels an upload |
-| `upload_validation_failed` | Preliminary or server validation fails |
-| `upload_completed` | Source upload completes |
-| `analysis_completed` | Valid source analysis is available |
-| `configuration_submitted` | Valid conversion configuration is submitted |
-| `conversion_started` | Worker begins processing |
-| `conversion_completed` | Logical source job reaches Completed |
-| `conversion_failed` | Job reaches Failed, categorized without sensitive details |
-| `conversion_cancelled` | Job reaches Cancelled |
-| `asset_downloaded` | An individual generated asset download starts |
-| `package_downloaded` | ZIP download starts |
-| `code_copied` | Code is copied, including snippet type |
-| `job_expired_viewed` | User opens an expired job |
-
-The processed-image counter is an operational aggregate, not an analytics estimate.
-
-## 18. Flow acceptance criteria
-
-### Upload
-
-- A user can upload one valid JPEG, PNG, or WebP using drag and drop or the file picker.
-- Unsupported files are rejected with supported-format guidance.
-- SVG is explicitly rejected as outside the MVP.
-- Upload cancellation removes partial data.
-- The privacy statement is visible near the upload control.
-
-### Configuration
-
-- Recommendations are shown with explanations.
-- At least one output format and one width are required.
-- Invalid widths and quality values are blocked with field-level errors.
-- Transparent input requires a background color before JPEG output.
-- Upscaling requires explicit confirmation.
-- Image role changes generated loading behavior.
-
-### Processing
-
-- The job runs outside the API process.
-- Processing continues if the browser is refreshed or closed.
-- The UI shows factual states.
-- Duplicate submissions and retries do not create duplicate completed outputs.
-- Failed and cancelled jobs do not increment the public counter.
-
-### Results
-
-- Every listed asset exists and is downloadable.
-- File sizes and dimensions reflect actual outputs.
-- HTML, Next.js, React, and Tailwind examples match the completed manifest.
-- Role-based loading attributes are correct.
-- The ZIP contains all expected assets and examples.
-
-### Privacy and expiration
-
-- Source and generated files are private.
-- Signed downloads are time-limited.
-- Expired jobs cannot serve deleted assets.
-- The required privacy statement is explicit on the webpage.
-
-### Counter
-
-- The counter increments once per successful source-image job.
-- Generated variants do not affect the count.
-- The counter is durable and atomic.
-- Retry and duplicate completion events are idempotent.
-- The displayed value is truthful.
-
-## 19. Recorded and open flow decisions
-
-### Recorded decisions
-
-- The Configure screen uses progressive sections.
-- Users can revisit and edit completed sections before conversion.
-- Configuration is autosaved locally because the MVP has no accounts.
-- Local autosave stores non-sensitive settings only. It does not store image bytes, EXIF values, signed URLs, secrets, or permanent access credentials.
-- Restored settings are revalidated against the current source image.
-
-### Technical decisions now recorded
-
-- Cancellation is disabled during Packaging.
-- Safe transient failures retry automatically within a bounded limit.
-- Signed download URLs are requested on demand and excluded from manifests.
-- Code-path, alt-text, and `sizes` edits use the canonical code generator.
-- The public counter uses a short 60-second cache.
-- Results can reopen in the same browser through an HTTP-only anonymous session.
-- General local preferences remain until reset, incompatible schema, or browser eviction.
+**Key decisions:** Progressive Configure sections; local autosave (non-sensitive only); cancellation disabled during Packaging; bounded retries; signed URLs on demand; 60-second counter cache; HTTP-only anonymous sessions. See the [Technical System Specification](./technical-system-specification.md) §31 for the full list.

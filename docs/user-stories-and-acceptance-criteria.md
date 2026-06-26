@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -37,41 +37,10 @@ User story → User flow → Functional requirement → Test
 
 ## 2. Story conventions
 
-### Priority
-
-- **P0:** Required for MVP release
-- **P1:** Important MVP behavior that may be simplified if necessary
-- **P2:** Post-MVP candidate
-
-### Acceptance criteria
-
-Acceptance criteria use Given/When/Then language where practical:
-
-- **Given:** Starting context
-- **When:** User or system action
-- **Then:** Expected observable result
-
-### Definition of ready
-
-A story is ready for implementation when:
-
-- Its user value is understood.
-- Acceptance criteria are testable.
-- Related design states are defined or discoverable.
-- Required API or processing dependencies are known.
-- Security, privacy, and accessibility implications are identified.
-- Unresolved decisions are explicitly recorded.
-
-### Definition of done
-
-A story is done when:
-
-- All acceptance criteria pass.
-- Relevant automated tests pass.
-- Error and empty states are implemented.
-- Accessibility behavior is verified.
-- Analytics events contain no sensitive image or job data.
-- Documentation and requirement references remain accurate.
+- **P0:** Required for MVP release. **P1:** Important but may be simplified. **P2:** Post-MVP.
+- Acceptance criteria use Given/When/Then format.
+- **Ready** = value understood, criteria testable, dependencies known, security/accessibility implications identified.
+- **Done** = all criteria pass, tests pass, error/empty states implemented, accessibility verified, analytics contain no sensitive data.
 
 ## 3. Personas
 
@@ -167,7 +136,7 @@ Needs configuration preferences restored locally without creating an account.
 **Persona:** PERS-01, PERS-02, PERS-03  
 **Priority:** P0  
 **Related flows:** UF-37–UF-39  
-**Related requirements:** FR-CNT-001–FR-CNT-008, FR-LND-007, FR-LND-008
+**Related requirements:** FR-CNT-001–FR-CNT-009, FR-LND-007, FR-LND-008
 
 #### Acceptance criteria
 
@@ -177,6 +146,7 @@ Needs configuration preferences restored locally without creating an account.
 4. Given a job fails, is cancelled, or is rejected, then the counter does not increment.
 5. Given a job is retried or receives duplicate completion events, then the counter increments no more than once.
 6. Given the counter service is unavailable, then upload and conversion remain usable.
+7. Given a synthetic production smoke job is excluded, then that status can only be set through an authenticated internal mechanism unavailable to public users.
 
 #### Edge cases
 
@@ -415,7 +385,7 @@ Needs configuration preferences restored locally without creating an account.
 **Persona:** PERS-01  
 **Priority:** P0  
 **Related flows:** UF-14  
-**Related requirements:** FR-SIZ-001–FR-SIZ-006
+**Related requirements:** FR-SIZ-001–FR-SIZ-006, FR-SIZ-010, FR-JOB-014
 
 #### Acceptance criteria
 
@@ -426,6 +396,7 @@ Needs configuration preferences restored locally without creating an account.
 5. Given widths are selected, then output heights and total variant count are shown.
 6. Given no width is selected, then conversion is blocked.
 7. Given only one width remains, then the application explains that `srcset` may provide limited value.
+8. Given the configured unique-width or variant limit would be exceeded, then conversion is blocked and the active limit is shown.
 
 ### US-017: Explicitly choose upscaling
 
@@ -504,7 +475,7 @@ Needs configuration preferences restored locally without creating an account.
 **Persona:** All  
 **Priority:** P0  
 **Related flows:** UF-19  
-**Related requirements:** FR-JOB-001–FR-JOB-005
+**Related requirements:** FR-JOB-001–FR-JOB-005, FR-JOB-014, NFR-SCL-007
 
 #### Acceptance criteria
 
@@ -513,6 +484,7 @@ Needs configuration preferences restored locally without creating an account.
 3. Given API validation fails, then processing is not queued and relevant fields are identified.
 4. Given processing is queued, then the application opens the Processing screen.
 5. Given the browser closes after queueing, then server-side processing continues.
+6. Given the configuration exceeds variant or cumulative resource limits, then it is rejected before queueing where knowable, or fails safely without publishing a partial package.
 
 ### US-022: Monitor factual processing progress
 
@@ -703,10 +675,11 @@ Needs configuration preferences restored locally without creating an account.
 
 1. Given the Next.js tab opens, then the example imports `Image` from `next/image`.
 2. Given the job manifest contains dimensions, then the component uses them.
-3. Given the selected role is Hero/LCP, then the example uses the current recommended high-priority Next.js pattern defined during implementation.
+3. Given the selected role is Hero/LCP, then the example uses `fetchPriority="high"` by default and uses `preload` only when explicitly selected.
 4. Given the role is not Hero/LCP, then high priority is not added automatically.
 5. Given static AVIF and WebP assets were generated, then the UI explains how they relate to Next.js runtime optimization and custom loaders.
 6. Given the example is generated, then it passes the project's configured type or build validation.
+7. Given the pinned Next.js version deprecates a property, then the generator does not emit that deprecated property.
 
 ### US-033: Copy a reusable React component
 
@@ -901,59 +874,6 @@ Temporary access uses a secure HTTP-only anonymous-session cookie with server-si
 
 P1 stories US-020, US-029, US-035, and US-038 remain part of the intended MVP experience but may be simplified if implementation pressure threatens P0 safety or correctness.
 
-## 15. Suggested implementation slices
+## 15. Implementation slices
 
-### Slice 1: Secure upload and analysis
-
-- US-001
-- US-002
-- US-004–US-010
-- US-037
-- US-040–US-042 where applicable
-
-Outcome: a valid raster image can be uploaded, analyzed, previewed, or safely rejected.
-
-### Slice 2: Guided configuration
-
-- US-011–US-020
-
-Outcome: a user can produce a validated, locally autosaved conversion configuration.
-
-### Slice 3: Asynchronous processing
-
-- US-021–US-025
-- US-036
-- US-039
-
-Outcome: a job can run safely outside the API, recover from transient failure, and clean up.
-
-### Slice 4: Results and package
-
-- US-026–US-029
-
-Outcome: users can evaluate outputs and download individual files or the package.
-
-### Slice 5: Implementation code
-
-- US-030–US-035
-
-Outcome: generated HTML, Next.js, React, and Tailwind examples match the completed manifest.
-
-### Slice 6: Trust counter and launch hardening
-
-- US-003
-- Full accessibility, compatibility, performance, security, and operational verification
-
-Outcome: the application is measurable, trustworthy, and ready for MVP release.
-
-## 16. Story implementation decisions
-
-The UX and technical specifications resolve:
-
-- Temporary access through an HTTP-only anonymous-session cookie and Redis job grants
-- Shared path, alt-text, and `sizes` editing through the canonical code generator
-- Cancellation disabled when Packaging begins
-- Three total attempts for classified transient failures
-- Local preferences retained until reset, incompatible schema, or browser eviction
-
-The exact Next.js high-priority syntax remains evidence-dependent and must match the framework version pinned during implementation.
+See the [MVP Scope](./mvp-scope-and-future-features.md) §7 for the detailed milestone sequence. Stories map to slices as: Upload/analysis (US-001–010, 037, 040–042) → Configuration (US-011–020) → Processing (US-021–025, 036, 039) → Results (US-026–029) → Code (US-030–035) → Counter and launch hardening (US-003 + full verification).

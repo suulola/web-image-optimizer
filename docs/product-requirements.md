@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.2  
 **Last updated:** June 25, 2026  
 **Primary platform:** Web  
@@ -151,589 +151,54 @@ Non-specialists who maintain websites and need guidance about formats, dimension
 
 ## 9. Functional requirements
 
-### 9.1 Upload
-
-The application must:
-
-- Accept drag-and-drop and file-picker uploads.
-- Accept one source image per job.
-- Support JPEG, PNG, and WebP inputs in the MVP.
-- Detect the actual file type from its contents rather than trusting the extension or browser-provided MIME type.
-- Reject unsupported, corrupt, or suspicious files.
-- Display the maximum file-size and dimension limits before upload.
-- Show upload progress.
-- Allow the user to cancel an upload.
-- Prevent executable content from being treated as an image.
-
-Initial limits should be configurable by deployment environment. Recommended MVP defaults:
-
-- Maximum upload size: 25 MB
-- Maximum width or height: 12,000 pixels
-- Maximum total pixels: 80 megapixels
-
-### 9.2 Source image analysis
-
-After upload, the server must determine:
-
-- Actual image format
-- Width and height
-- Aspect ratio
-- File size
-- Color space when available
-- EXIF orientation
-- Whether the image has an alpha channel
-- Whether the image is animated
-
-The application should classify the source as likely photographic or likely graphical when reliable enough to do so. This classification may inform recommendations but must not prevent the user from choosing another valid format.
-
-### 9.3 Format selection
-
-The MVP must support these output formats:
-
-| Format | Default recommendation | User-facing guidance |
-| --- | --- | --- |
-| AVIF | Recommended for photographs | Usually produces the smallest photographic files. Encoding can take longer. Use with a fallback for older clients. |
-| WebP | Recommended modern default | Strong compression, broad modern support, and supports transparency. A practical default for most websites. |
-| JPEG | Recommended photographic fallback | Suitable for photographs and broad compatibility. Does not support transparency. |
-| PNG | Recommended only when justified | Best for lossless graphics, screenshots with sharp edges, or transparency. Usually too large for photographs. |
-
-The application must:
-
-- Allow one or more output formats to be selected.
-- Select sensible defaults based on the source.
-- Warn before converting an image with transparency to JPEG because transparent pixels require a background color.
-- Allow the user to choose that JPEG background color when necessary.
-- Explain that converting a raster image to SVG is not supported.
-- Explain that animated GIF should generally be replaced with MP4 or WebM, while noting that video conversion is outside the MVP.
-
-Recommended defaults:
-
-- Photograph without transparency: AVIF, WebP, and JPEG
-- Image with transparency: AVIF, WebP, and PNG
-- Screenshot or flat graphic: WebP and PNG
-
-### 9.4 Responsive widths
-
-The application must:
-
-- Allow the user to create multiple output widths.
-- Provide recommended width presets.
-- Preserve the original aspect ratio.
-- Calculate output heights automatically.
-- Deduplicate identical widths.
-- Sort widths from smallest to largest.
-- Exclude widths greater than the source width by default.
-- Warn if the user explicitly requests upscaling.
-- Allow custom widths within configured limits.
-
-Recommended default width candidates:
-
-- 400 px
-- 800 px
-- 1200 px
-- 1600 px
-
-Only widths less than or equal to the source width should be selected automatically.
-
-### 9.5 Quality and optimization controls
-
-The application must provide:
-
-- A simple quality control for lossy formats
-- A default quality preset suitable for general website use
-- An advanced section for format-specific settings when needed
-- Metadata removal enabled by default
-
-The MVP will remove unnecessary metadata, including embedded EXIF metadata, from generated outputs. It will not provide per-field EXIF inspection or preservation controls. User-selectable EXIF privacy controls are planned for a later release.
-
-Initial default quality targets:
-
-- AVIF: 50
-- WebP: 75
-- JPEG: 80
-- PNG: lossless with optimized compression
-
-Quality scales differ between encoders. The interface must not imply that the same numeric value produces equivalent quality across formats.
-
-The server must:
-
-- Apply EXIF orientation before resizing.
-- Convert unsupported color profiles to a web-safe output profile where appropriate.
-- Preserve transparency for formats that support it.
-- Avoid unnecessary metadata.
-- Use high-quality downsampling.
-
-### 9.6 Image role and loading strategy
-
-The user must select or confirm an image role:
-
-| Role | Generated recommendation |
-| --- | --- |
-| Hero or LCP image | Do not lazy-load. Use `fetchpriority="high"`. Consider preload when the image is discovered late. |
-| Above-the-fold content | Load eagerly. Do not add high priority unless it is the likely LCP image. |
-| Below-the-fold content | Use `loading="lazy"` and `decoding="async"`. |
-| Logo or icon | Preserve transparency when required. Prefer SVG when an original vector asset exists. |
-
-The interface must explain:
-
-- Lazy loading reduces initial bandwidth for below-the-fold images.
-- The likely LCP image should not be lazy-loaded.
-- Explicit width and height reduce layout shift.
-- Preload should be used selectively, not for every image.
-
-### 9.7 Conversion jobs
-
-Image processing must run outside the API request process.
-
-Each conversion job must have one of these states:
-
-- Uploading
-- Analyzing
-- Ready for configuration
-- Queued
-- Processing
-- Packaging
-- Completed
-- Failed
-- Expired
-- Cancelled
-
-The application must:
-
-- Return a job identifier.
-- Allow the frontend to retrieve job status.
-- Report progress when the worker can provide meaningful progress.
-- Avoid showing fabricated percentage progress when only state changes are known.
-- Allow cancellation before completion where technically feasible.
-- Preserve enough failure information to provide a useful user-facing error without exposing sensitive server details.
-
-### 9.8 Results
-
-For every generated asset, show:
-
-- Filename
-- Format
-- Width and height
-- File size
-- Percentage reduction compared with the source
-- Download action
-
-The results page must also show:
-
-- Original file size
-- Total generated package size
-- Best-performing format at each width
-- Any warnings or compromises, such as JPEG transparency flattening
-- Job expiration time
-
-### 9.9 Naming convention
-
-Generated filenames must be predictable and safe.
-
-Default convention:
-
-```text
-{sanitized-base-name}-{width}.{extension}
-```
-
-Example:
-
-```text
-hero-400.avif
-hero-800.avif
-hero-1200.avif
-hero-400.webp
-hero-800.webp
-hero-1200.webp
-hero-1200.jpg
-```
-
-Filename requirements:
-
-- Remove unsafe characters.
-- Use lowercase extensions.
-- Avoid collisions.
-- Keep the original base name when safely possible.
-- Use `.jpg` consistently for JPEG output.
-
-### 9.10 Generated implementation code
-
-The application must generate code based on the files actually produced.
-
-#### Picture element
-
-Generate a `picture` example when multiple formats are selected:
-
-```html
-<picture>
-  <source
-    type="image/avif"
-    srcset="hero-400.avif 400w, hero-800.avif 800w, hero-1200.avif 1200w"
-    sizes="(max-width: 600px) 100vw, 1200px"
-  />
-  <source
-    type="image/webp"
-    srcset="hero-400.webp 400w, hero-800.webp 800w, hero-1200.webp 1200w"
-    sizes="(max-width: 600px) 100vw, 1200px"
-  />
-  <img
-    src="hero-1200.jpg"
-    srcset="hero-400.jpg 400w, hero-800.jpg 800w, hero-1200.jpg 1200w"
-    sizes="(max-width: 600px) 100vw, 1200px"
-    alt=""
-    width="1200"
-    height="630"
-  />
-</picture>
-```
-
-Rules:
-
-- Modern sources must appear before fallback formats.
-- AVIF should appear before WebP.
-- The `img` element must provide the fallback.
-- Generated width and height must match the selected default image.
-- `srcset` must include only generated assets.
-- The user must be prompted to write meaningful alt text rather than receiving invented alt text.
-- Empty `alt=""` must be described as appropriate only for decorative images.
-
-#### Responsive image element
-
-Generate an `img` example when a single format or simple responsive setup is selected:
-
-```html
-<img
-  src="photo-800.jpg"
-  srcset="photo-400.jpg 400w, photo-800.jpg 800w, photo-1200.jpg 1200w"
-  sizes="(max-width: 600px) 400px, 800px"
-  alt=""
-  width="800"
-  height="600"
-  loading="lazy"
-  decoding="async"
-/>
-```
-
-The code generator must modify loading attributes according to the chosen image role.
-
-#### Hero or LCP example
-
-For a hero or likely LCP image:
-
-- Do not generate `loading="lazy"`.
-- Generate `fetchpriority="high"`.
-- Optionally generate a matching preload snippet.
-
-```html
-<link
-  rel="preload"
-  as="image"
-  href="hero-1200.avif"
-  type="image/avif"
-  fetchpriority="high"
-/>
-```
-
-The interface must explain that preload is most useful when the browser discovers the image late, such as through CSS or JavaScript.
-
-#### Next.js Image component
-
-Generate a Next.js example using `next/image`:
-
-```tsx
-import Image from "next/image";
-
-export function HeroImage() {
-  return (
-    <Image
-      src="/images/hero-1200.jpg"
-      alt=""
-      width={1200}
-      height={630}
-      sizes="(max-width: 600px) 100vw, 1200px"
-      priority
-    />
-  );
-}
-```
-
-Rules:
-
-- Use `priority` only for the hero or likely LCP role.
-- Use the generated dimensions.
-- Explain that Next.js can perform its own runtime format negotiation and responsive optimization.
-- Explain that the generated AVIF and WebP files are primarily intended for direct static delivery or custom loaders; the example must not imply that `next/image` automatically consumes the generated `picture` sources.
-- Prompt the user to replace the empty alt text.
-
-#### React component
-
-Generate a reusable React component using JSX and the generated `picture` sources:
-
-```tsx
-export function ResponsiveHero() {
-  return (
-    <picture>
-      <source
-        type="image/avif"
-        srcSet="/images/hero-400.avif 400w, /images/hero-800.avif 800w, /images/hero-1200.avif 1200w"
-        sizes="(max-width: 600px) 100vw, 1200px"
-      />
-      <source
-        type="image/webp"
-        srcSet="/images/hero-400.webp 400w, /images/hero-800.webp 800w, /images/hero-1200.webp 1200w"
-        sizes="(max-width: 600px) 100vw, 1200px"
-      />
-      <img
-        src="/images/hero-1200.jpg"
-        alt=""
-        width={1200}
-        height={630}
-        fetchPriority="high"
-      />
-    </picture>
-  );
-}
-```
-
-The generated JSX must use React attribute names such as `srcSet`, `className`, and `fetchPriority`.
-
-#### Tailwind CSS markup
-
-Generate Tailwind-specific HTML and React examples that use conservative layout classes without assuming the user's visual design:
-
-```html
-<img
-  src="/images/photo-800.jpg"
-  srcset="/images/photo-400.jpg 400w, /images/photo-800.jpg 800w"
-  sizes="(max-width: 600px) 100vw, 800px"
-  alt=""
-  width="800"
-  height="600"
-  loading="lazy"
-  decoding="async"
-  class="h-auto max-w-full"
-/>
-```
-
-Tailwind output must not add cropping classes such as `object-cover` unless the user explicitly selects a crop behavior in a future feature.
-
-### 9.11 ZIP package
-
-The complete ZIP download should contain:
-
-```text
-image-package/
-├── images/
-│   ├── hero-400.avif
-│   ├── hero-800.avif
-│   ├── hero-1200.avif
-│   ├── hero-400.webp
-│   └── ...
-├── examples/
-│   ├── picture.html
-│   ├── responsive-img.html
-│   ├── preload.html
-│   ├── next-image.tsx
-│   ├── responsive-picture.tsx
-│   └── tailwind-picture.html
-└── README.txt
-```
-
-The README should summarize:
-
-- Original source information
-- Selected formats and widths
-- Quality settings
-- Loading recommendation
-- File expiration policy
-- A reminder to customize paths, `sizes`, and alt text
-
-### 9.12 Processed-image counter
-
-The landing page must display a public processed-image counter using wording such as:
-
-> 5,000 images processed
-
-The counter must:
-
-- Count successfully completed source-image jobs, not the number of generated variants.
-- Increment once per completed source image.
-- Exclude failed, cancelled, rejected, test, and retried duplicate jobs.
-- Use a durable, atomic counter so concurrent workers cannot lose updates.
-- Persist the counter across deployments and service restarts.
-- Never use a fabricated or manually inflated value.
-- Start from the truthful current value, including zero.
-- Be formatted for readability without implying more precision than the stored count.
-- Expose only the aggregate count and no user or image information.
-
-The counter is a trust signal, but it must remain auditable and factually accurate.
+The complete testable requirements are defined in the [Functional and Non-Functional Requirements](./functional-and-non-functional-requirements.md) document (241 requirements with stable IDs for traceability).
+
+Key capabilities at a glance:
+
+- **Upload:** Drag-and-drop or file picker; one image per job; JPEG, PNG, WebP input; content-based validation; configurable limits (25 MiB displayed as 25 MB / 12,000 px / 80 MP defaults)
+- **Analysis:** Actual format, dimensions, aspect ratio, transparency, EXIF orientation, color profile, animation detection, rule-based photo/graphic classification
+- **Format selection:** AVIF, WebP, JPEG, PNG output; source-based defaults; transparency-to-JPEG requires background color
+- **Responsive widths:** Presets at 400/800/1200/1600 px; custom widths; no upscaling by default; aspect ratio preserved; default limits of 8 unique widths and 32 variants
+- **Quality:** Lossy defaults (AVIF 50, WebP 75, JPEG 80); PNG lossless; metadata stripped; EXIF orientation applied first
+- **Image role:** Hero/LCP, above-fold, below-fold, logo/icon — controls loading attributes and preload guidance
+- **Processing:** Async worker jobs with 10 defined states; polling-based status; cancellation support; bounded retries
+- **Results:** Per-asset file size and savings; best format per width; warnings for upscaling or transparency flattening
+- **Naming:** `{sanitized-base-name}-{width}.{extension}` with `.jpg` for JPEG
+- **Generated code:** HTML `<picture>`, responsive `<img>`, Next.js `Image`, React component, Tailwind markup — all derived from the completed manifest
+- **ZIP package:** All generated images, code examples, and a README
+- **Processed-image counter:** Durable, atomic, truthful count of successful source jobs
 
 ## 10. Recommendation rules
 
-The first recommendation engine should be deterministic and explainable.
+The complete deterministic recommendation engine — format selection, width algorithms, quality presets, fallback logic, and code-generation rules — is defined in the [Conversion and Recommendation Rules](./conversion-and-recommendation-rules.md).
 
-Examples:
-
-- If the image appears photographic and has no transparency, recommend AVIF, WebP, and JPEG.
-- If the image has transparency, recommend AVIF, WebP, and PNG; do not select JPEG by default.
-- If the image is a screenshot or flat graphic, recommend WebP and PNG.
-- If the original width is less than a preset width, omit that preset.
-- If only one responsive width remains, explain that `srcset` may not provide meaningful value.
-- If a PNG appears photographic and has no transparency, warn that WebP, AVIF, or JPEG will likely be smaller.
-- If a JPEG output is requested from transparent input, require a background color.
-- If the source is animated, reject it in the MVP with guidance about MP4 or WebM.
-
-Recommendations must be presented as advice, not as guarantees.
+Core principle: recommendations are advice, not guarantees. The engine is deterministic and explainable. Users can override any technically valid choice.
 
 ## 11. Error handling
 
-The application must provide specific messages for:
-
-- Unsupported format
-- File exceeds size limit
-- Image exceeds pixel or dimension limit
-- Corrupt image
-- Animated image not supported
-- Upload interrupted
-- Conversion timed out
-- Encoder unavailable
-- Storage failure
-- Job expired
-- Package generation failure
-
-Error messages must:
-
-- Explain what happened in plain language.
-- Indicate whether retrying may help.
-- Suggest a corrective action when possible.
-- Avoid exposing stack traces, storage paths, secrets, or internal hostnames.
+Every error must explain what happened in plain language, indicate whether retrying may help, and suggest a corrective action. Errors must never expose stack traces, storage paths, secrets, or internal hostnames. See FR-ERR requirements in the [Functional Requirements](./functional-and-non-functional-requirements.md) and error states in the [UX Specification](./screen-level-ux-specification.md).
 
 ## 12. Security and privacy requirements
 
-The service must:
+Files are private, temporary, and automatically deleted (24-hour default retention). The upload page must display: **”Uploaded and generated files are private, temporary, and automatically deleted.”**
 
-- Validate file signatures and decoded image content.
-- Enforce file-size, dimension, pixel-count, and processing-time limits.
-- Use randomized internal object keys.
-- Prevent path traversal through filenames.
-- Store uploads in private object storage.
-- Use time-limited signed download URLs.
-- Apply rate limits by client and job.
-- Isolate image workers from the public API.
-- Restrict worker permissions.
-- Keep processing dependencies patched.
-- Delete source files and generated assets after expiration.
-- Avoid logging image contents or signed download URLs.
-- Publish a clear retention policy.
-- Display this statement prominently on the upload page and near the upload control: **“Uploaded and generated files are private, temporary, and automatically deleted.”**
-
-Recommended MVP retention period: 24 hours after job completion.
+Key controls: content-based validation, randomized storage keys, time-limited signed downloads, rate limiting, worker isolation, dependency patching, and no logging of image contents or signed URLs. Full security architecture is in the [Technical System Specification](./technical-system-specification.md) §21–22; testable requirements are NFR-SEC and NFR-PRI in the [Functional Requirements](./functional-and-non-functional-requirements.md).
 
 ## 13. Accessibility requirements
 
-- All controls must be keyboard accessible.
-- Drag-and-drop must have a file-picker alternative.
-- Upload and conversion states must be announced to assistive technology.
-- Format selection must not rely on color alone.
-- Explanatory text must be associated with its control.
-- Code blocks must support keyboard selection and copying.
-- The interface must prompt users to supply meaningful alt text.
-- Error messages must identify the related field or action.
-
-Target compliance: WCAG 2.2 AA for the application interface.
+Target: WCAG 2.2 AA. All controls keyboard accessible, drag-and-drop has a file-picker alternative, states announced to assistive technology, no color-only indicators. Detailed requirements: NFR-ACC in the [Functional Requirements](./functional-and-non-functional-requirements.md); interaction details in the [UX Specification](./screen-level-ux-specification.md) §13.
 
 ## 14. Performance and reliability requirements
 
-Initial service targets:
-
-- API health and status requests: p95 under 500 ms, excluding network latency
-- Initial image analysis after upload: target under 3 seconds for typical files
-- Typical conversion job: target under 30 seconds
-- Job status updates visible within 2 seconds
-- No API process should perform CPU-heavy encoding directly
-- Failed worker jobs should be retryable when the failure is transient
-- Job processing must be idempotent or protected against duplicate execution
-
-These targets should be validated against representative source images before launch.
+Initial targets: API p95 < 500 ms, analysis < 3 s, typical conversion < 30 s, status updates visible within 2 s. CPU-heavy encoding runs in workers only. Failed jobs are retryable for transient failures. All processing is idempotent. Targets must be validated against representative images before launch.
 
 ## 15. Analytics and product metrics
 
-Track privacy-conscious events such as:
-
-- Upload started
-- Upload validation failed
-- Upload completed
-- Recommended formats shown
-- Formats selected
-- Widths selected
-- Conversion started
-- Conversion completed
-- Conversion failed by failure category
-- Individual file downloaded
-- ZIP downloaded
-- Code copied by snippet type
-- Successfully processed source-image counter incremented
-
-Do not collect image content or original filenames for analytics.
-
-Primary product metrics:
-
-- Conversion completion rate
-- Median conversion duration
-- Conversion failure rate
-- ZIP download rate
-- Code copy rate
-- Median file-size reduction by format
-- Percentage of users accepting recommended settings
+Track privacy-conscious lifecycle events (upload, conversion, download, code copy) without collecting image content or original filenames. Primary success metrics: conversion completion rate, ZIP download rate, code copy rate, median file-size reduction, and percentage of users accepting defaults.
 
 ## 16. MVP screens
 
-### 16.1 Landing and upload
-
-- Product value statement
-- Supported formats and limits
-- Drag-and-drop upload area
-- Public count of successfully processed source images
-- Prominent statement: “Uploaded and generated files are private, temporary, and automatically deleted.”
-- Link to retention details
-
-### 16.2 Configure
-
-- Image preview and source metadata
-- Recommended settings summary
-- Progressive sections for formats, responsive widths, quality, image role, and review
-- Format cards with use-case guidance
-- Responsive width controls
-- Quality controls
-- Image role selector
-- Local autosave of non-sensitive configuration
-- Ability to revisit completed sections before conversion
-- Conversion action
-
-### 16.3 Processing
-
-- Current job state
-- Progress information when available
-- Cancel action
-- Guidance that the page must remain open only if technically required
-
-### 16.4 Results
-
-- Summary of savings
-- Generated asset table
-- Preview comparison
-- Individual downloads
-- ZIP download
-- Generated code tabs
-- HTML, Next.js, React, and Tailwind code options
-- Loading strategy guidance
-- Expiration notice
-
-### 16.5 Error and expired job
-
-- Clear explanation
-- Retry or upload-another-image action
-- Link back to the upload workflow
+Five primary screens: **Landing/upload**, **Configure**, **Processing**, **Results**, and **Error/expired**. Detailed layout, content, states, and interaction behavior are defined in the [Screen-Level UX Specification](./screen-level-ux-specification.md).
 
 ## 17. Dependencies and assumptions
 
@@ -742,84 +207,18 @@ Primary product metrics:
 - CPU-heavy work will run in separate worker processes.
 - Redis will provide initial queue and job-state infrastructure.
 - Generated files will use S3-compatible object storage.
-- The frontend will be implemented separately, likely with Next.js.
+- The frontend will use Next.js with TypeScript.
 - The deployment environment must include libvips with the encoders required for AVIF, WebP, JPEG, and PNG.
 - Encoder availability must be verified at application startup.
 
 ## 18. Acceptance criteria
 
-The MVP is ready for release when:
+The MVP is ready for release when all 22 criteria pass — covering upload validation, source analysis, format/width selection, conversion correctness (aspect ratio, orientation, transparency), generated code accuracy, downloads, worker isolation, retention/cleanup, keyboard accessibility, the privacy statement, and counter integrity. The full testable criteria are in the [Functional Requirements](./functional-and-non-functional-requirements.md); release gates are in the [Test Plan](./test-plan-and-test-image-matrix.md) §32.
 
-1. A user can upload a valid JPEG, PNG, or WebP image.
-2. Invalid and oversized uploads are rejected with clear messages.
-3. The application displays correct source dimensions, format, and file size.
-4. The application detects transparency and adjusts recommendations.
-5. A user can choose one or more supported output formats.
-6. A user can choose multiple valid widths.
-7. Widths greater than the source are excluded unless upscaling is explicitly enabled.
-8. The server generates every valid format-and-width combination selected by the user.
-9. Generated images preserve aspect ratio and correct EXIF orientation.
-10. Transparency is preserved when the selected output supports it.
-11. JPEG output from transparent input uses the selected background color.
-12. The results page reports correct output dimensions and file sizes.
-13. Generated HTML, Next.js, React, and Tailwind code uses correct filenames, dimensions, and role-based loading behavior.
-14. Hero/LCP code does not include lazy loading and includes high fetch priority.
-15. Below-the-fold code includes lazy loading.
-16. Every generated image can be downloaded individually.
-17. A ZIP containing all generated assets and examples can be downloaded.
-18. CPU-heavy processing occurs in a worker rather than the API process.
-19. Jobs and files expire and are deleted according to the retention policy.
-20. The core upload, configuration, processing, result, and error workflows are keyboard accessible.
-21. The landing page displays the required privacy statement near the upload control.
-22. The public counter increments exactly once after a source-image job completes successfully.
+## 19. Risks
 
-## 19. Risks and implementation validation
-
-Product and architecture decisions are recorded in the related scope, rule, UX, and technical specifications.
-
-The following implementation values require benchmarks or provider selection:
-
-- Production S3-compatible storage provider
-- Managed Redis provider and persistence policy
-- Safe AVIF worker concurrency on the initial infrastructure
-- Exact libvips build and codec packages in the production image
-- Final quality defaults and classifier thresholds
-
-### 19.1 Operational risks
-
-- AVIF encoding may produce long-running CPU-heavy jobs.
-- Malicious images may attempt decompression bombs or exploit decoder vulnerabilities.
-- High-resolution images can create substantial temporary storage and memory pressure.
-- Aggressive defaults can reduce visible image quality.
-- Incorrect `sizes` examples may lead users to download unnecessarily large variants.
-- Storage cleanup failures may retain files longer than promised.
+Key operational risks: AVIF CPU cost, decompression bombs, memory pressure from high-res images, aggressive quality defaults, and cleanup failures. Implementation values requiring benchmarks: S3 provider, Redis persistence, AVIF concurrency limits, libvips codec packages, and final quality/classifier thresholds. Details in the [Technical System Specification](./technical-system-specification.md) §32.
 
 ## 20. Future opportunities
 
-- Batch image processing
-- SVG sanitization and optimization
-- Animated GIF-to-MP4/WebM conversion
-- Framework examples for Vue, Svelte, Astro, and Nuxt
-- User-selectable EXIF privacy controls, including metadata inspection and selective preservation
-- User accounts and saved presets
-- Team workspaces
-- Public API and API keys
-- CMS integrations
-- Direct publishing to object storage or CDN
-- Perceptual quality comparisons
-- Automatic focal-point detection and art direction
-- On-demand image transformation service
-- Command-line interface
-
-## 21. Documentation set
-
-Completed product and implementation specifications:
-
-1. MVP scope and future features
-2. User flows
-3. Functional and non-functional requirements
-4. User stories and acceptance criteria
-5. Conversion and recommendation rules
-6. Screen-level UX specification
-7. Technical system specification
-8. Test plan and test-image matrix
+See the [MVP Scope and Future Feature List](./mvp-scope-and-future-features.md) §11 for the full prioritized roadmap including batch processing, SVG optimization, additional framework targets, accounts, API, and integrations.

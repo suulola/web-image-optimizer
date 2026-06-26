@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -34,33 +34,7 @@ Encoder flags and infrastructure details belong in the technical system specific
 
 ## 2. MVP boundaries
 
-The rules apply to one source image per job.
-
-### 2.1 Supported input
-
-- JPEG
-- PNG
-- WebP
-- Static images only
-
-### 2.2 Supported output
-
-- AVIF
-- WebP
-- JPEG
-- PNG
-
-### 2.3 Excluded
-
-- SVG input, optimization, or generation
-- GIF input or output
-- Animated WebP or AVIF
-- Video conversion
-- Cropping or art direction
-- Height-based resizing
-- AI classification
-- Per-field metadata preservation
-- Automatic perceptual quality targeting
+One static raster image per job. Input: JPEG, PNG, WebP. Output: AVIF, WebP, JPEG, PNG. See the [MVP Scope](./mvp-scope-and-future-features.md) for the full excluded-feature list.
 
 ## 3. Rule principles
 
@@ -104,9 +78,13 @@ Default deployment limits are:
 
 | Limit | Default |
 | --- | --- |
-| File size | 25 MB |
+| File size | 25 MiB (26,214,400 bytes), displayed to users as 25 MB |
 | Maximum width or height | 12,000 pixels |
 | Maximum decoded pixels | 80 megapixels |
+| Unique output widths | 8 |
+| Generated format-width variants | 32 |
+| Cumulative generated-image bytes | 256 MiB |
+| Total temporary job artifacts | 512 MiB |
 
 Limits must be configurable and the displayed limits must match server enforcement.
 
@@ -301,6 +279,7 @@ A custom width must:
 - Be within the active output-dimension and pixel limits
 - Produce a calculated height of at least 1 pixel
 - Be unique after normalization
+- Keep the job at or below the configured maximum number of unique widths
 
 ### 8.4 Height calculation
 
@@ -330,6 +309,8 @@ Autosaved upscaling consent must not carry to a new source image or job.
 - One selected width is valid, but the UI must explain that `srcset` has limited or no benefit.
 - Very closely spaced custom widths may trigger a non-blocking warning because they add files with little responsive benefit.
 - The number of generated assets is `selected formats × selected widths`.
+- More than eight unique widths is a blocking error under the default configuration.
+- More than 32 format-width variants is a blocking error under the default configuration.
 
 ## 9. Quality recommendations
 
@@ -392,6 +373,8 @@ For each valid format-and-width combination, the worker must:
 10. Record actual dimensions, byte size, format, and warnings.
 
 The worker must not repeatedly resize from smaller generated variants. Every size should derive from the canonical oriented source or an equivalent high-quality processing graph.
+
+The worker must track cumulative generated-image bytes and total temporary job artifacts. If a configured byte limit would be exceeded, the all-or-nothing job fails with safe guidance to select fewer formats or widths or reduce quality.
 
 ### 10.1 All-or-nothing completion
 
@@ -632,11 +615,13 @@ The Next.js example must:
 - Import `Image` from `next/image`
 - Use manifest-derived dimensions
 - Include the selected `sizes` value
-- Use the implementation's supported high-priority pattern only for Hero/LCP
+- Use `fetchPriority="high"` for Hero/LCP by default
+- Use `preload` only when the user explicitly enables preload guidance
+- Avoid combining `preload` with `loading` or `fetchPriority`
 - Avoid high priority for other roles
 - Explain that Next.js runtime optimization does not automatically consume the generated `picture` source set
 
-Because framework APIs change, the exact high-priority property must be selected and tested against the Next.js version used by the application when implementation begins.
+The template remains versioned and must be tested against the pinned Next.js version. Next.js 16 deprecates the older `priority` prop; generated code must not use a deprecated prop for the pinned version.
 
 ## 17. Recommendation messages
 
@@ -765,29 +750,7 @@ the system should produce the same recommendation set and logically equivalent m
 
 Exact encoded bytes may differ after encoder upgrades; such changes require regression testing.
 
-## 21. Rule acceptance matrix
-
-| Scenario | Expected recommendation or behavior |
-| --- | --- |
-| Opaque photographic JPEG, 2400 px wide | AVIF, WebP, JPEG; responsive widths through 2400; balanced lossy defaults |
-| Transparent PNG, 1200 px wide | AVIF, WebP, PNG; transparency preserved; JPEG unselected |
-| Transparent source with JPEG manually selected | Require confirmed background; record flattening warning |
-| Opaque screenshot classified as graphic | WebP and PNG; warn if JPEG may affect sharp edges |
-| Opaque PNG with uncertain classification | WebP and PNG; explain uncertainty |
-| Opaque WebP with uncertain classification | WebP only by default; offer other formats without assuming content |
-| Source width 320 px | Recommend 320 only; explain limited responsive benefit |
-| Source width 850 px | Recommend 400 and 850 |
-| Requested width above source | Require current-job upscaling confirmation |
-| Only one generated width | Omit redundant `srcset`; retain valid `img` example |
-| AVIF, WebP, and JPEG generated | `picture` sources use AVIF then WebP; JPEG is the `img` fallback |
-| AVIF, WebP, and PNG generated with transparency | `picture` sources use AVIF then WebP; PNG is the `img` fallback |
-| Hero/LCP role | No lazy loading; high fetch priority; optional preload guidance |
-| Above-the-fold role | Eager loading; no automatic high priority |
-| Below-the-fold role | Lazy loading and async decoding |
-| Generated output is larger than source | Keep requested output and report the increase honestly |
-| Any requested encoder fails | Fail the all-or-nothing job; do not publish an incomplete successful package |
-
-## 22. Decisions to validate before release
+## 21. Decisions to validate before release
 
 The following values are initial product rules and require evidence from the test-image suite:
 

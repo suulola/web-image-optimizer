@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Related documents:**
@@ -170,6 +170,7 @@ Recommended section order:
 | FR-SIZ-007 | MVP | Upscaling must be disabled by default. | Automated test |
 | FR-SIZ-008 | MVP | A width larger than the source must require explicit confirmation. | End-to-end test |
 | FR-SIZ-009 | MVP | The result manifest must identify outputs that were upscaled. | API integration test |
+| FR-SIZ-010 | MVP | The default maximum number of unique output widths per job must be eight and configurable by environment. | API and end-to-end test |
 
 ### 4.8 Quality and metadata
 
@@ -215,6 +216,7 @@ Recommended section order:
 | FR-JOB-011 | MVP | Retryable failures must use bounded retries. | Integration test |
 | FR-JOB-012 | MVP | Retries must be idempotent and must not create duplicate visible outputs. | Integration test |
 | FR-JOB-013 | MVP | Processing must continue independently if the browser refreshes or closes. | End-to-end test |
+| FR-JOB-014 | MVP | The API must reject configurations exceeding the configured maximum variant count; the default maximum must be 32 format-and-width variants. | API test |
 
 ### 4.11 Image conversion
 
@@ -297,6 +299,7 @@ The MVP default is all-or-nothing completion: if any requested output cannot be 
 | FR-CNT-006 | MVP | The public endpoint must expose only the aggregate count. | Security test |
 | FR-CNT-007 | MVP | The UI must display zero truthfully when no source jobs have completed. | Automated UI test |
 | FR-CNT-008 | MVP | The counter must never be manually inflated or derived from analytics estimates. | Operational inspection |
+| FR-CNT-009 | MVP | A job may be excluded as a synthetic test job only through an internal authenticated mechanism that is unavailable to public clients. | Security and integration test |
 
 ### 4.17 Expiration and cleanup
 
@@ -362,6 +365,9 @@ The MVP default is all-or-nothing completion: if any requested output cannot be 
 | NFR-SEC-010 | MVP | Logs must redact secrets, access tokens, signed URLs, and sensitive request data. | Security inspection |
 | NFR-SEC-011 | MVP | ZIP creation must prevent archive path traversal. | Security test |
 | NFR-SEC-012 | MVP | Browser-rendered filenames, errors, and metadata must be escaped against injection. | Security test |
+| NFR-SEC-013 | MVP | A job identifier alone must not authorize access; every job operation must require a valid anonymous-session grant, and unauthorized and nonexistent jobs must produce equivalent safe responses. | Security test |
+| NFR-SEC-014 | MVP | State-changing browser requests must enforce same-origin or explicitly allowlisted origins and reject cross-site request-forgery attempts. | Security test |
+| NFR-SEC-015 | MVP | Production responses must apply an approved baseline of security headers including HSTS, Content Security Policy, MIME-sniffing prevention, frame restrictions, and a safe referrer policy. | Configuration and security test |
 
 ### 5.4 Privacy
 
@@ -419,6 +425,7 @@ The MVP default is all-or-nothing completion: if any requested output cannot be 
 | NFR-SCL-004 | MVP | The system must apply per-job resource limits and bounded retries. | Load and failure test |
 | NFR-SCL-005 | MVP | The counter implementation must handle concurrent completions without lost or duplicate increments. | Concurrency test |
 | NFR-SCL-006 | Should | Storage and queue interfaces should remain provider-abstracted enough to replace the initial vendors without changing product behavior. | Architecture review |
+| NFR-SCL-007 | MVP | Cumulative generated-image bytes and total temporary storage per job must be bounded by configurable limits; initial defaults are 256 MiB of generated images and 512 MiB of total job artifacts. | Load and integration test |
 
 ### 5.9 Maintainability
 
@@ -452,6 +459,7 @@ The MVP default is all-or-nothing completion: if any requested output cannot be 
 | NFR-DAT-003 | MVP | Failed and cancelled job artifacts should be deleted sooner than completed-job artifacts. | Integration test |
 | NFR-DAT-004 | MVP | Cleanup status must be observable and retryable. | Failure-injection test |
 | NFR-DAT-005 | MVP | Local configuration data must be clearable by the user and invalidated when its schema becomes incompatible. | End-to-end test |
+| NFR-DAT-006 | MVP | Object-storage versioning, replication, backups, and lifecycle rules must not retain source or generated file copies beyond the documented retention policy. | Cloud configuration and deletion test |
 
 ## 6. Data requirements
 
@@ -536,6 +544,8 @@ Code generation and Results rendering must consume this manifest.
 | BR-011 | Files expire 24 hours after completion by default. |
 | BR-012 | Local autosave is convenience state, not an account or durable cloud project. |
 | BR-013 | SVG is outside the MVP input and processing boundary. |
+| BR-014 | A job may contain at most the configured number of unique widths and format-width variants. |
+| BR-015 | A job fails safely if generated images or total temporary artifacts exceed configured byte limits. |
 
 ## 8. Requirement traceability
 
@@ -549,40 +559,13 @@ Code generation and Results rendering must consume this manifest.
 | Code generation | FR-COD | UF-28–UF-33 |
 | Errors and cleanup | FR-ERR, FR-EXP | UF-05–UF-09, UF-21–UF-23, UF-34–UF-36 |
 
-## 9. Decisions recorded
+## 9. Key decisions
 
-### Progressive Configure screen
+- **Progressive Configure screen:** Sections revealed sequentially; completed sections remain editable; dependent settings recalculate on changes.
+- **Local autosave:** Browser storage for non-sensitive settings only; degrades gracefully when unavailable.
+- **All-or-nothing completion:** A package is successful only when every requested output and the ZIP exist.
+- **Technical:** HTTP-only session cookie + Redis job grants; random job IDs (not bearer tokens); cancellation disabled after Packaging; bounded retries plus stale-job reconciliation; signed URLs on demand; 8-width/32-variant and artifact-byte limits; internal-only synthetic test exclusion; 60-second counter cache; PostgreSQL/WebSockets/direct-to-storage deferred.
 
-The Configure experience will use progressive sections rather than one dense form. Users may revisit previous sections before submission. Dependent settings must be recalculated after earlier choices change.
+## 10. Release gate
 
-### Local autosave
-
-Configuration will autosave in browser storage because the MVP has no authentication or cloud project storage. Autosave is limited to non-sensitive settings and must degrade gracefully when browser storage is unavailable.
-
-### Processing completion
-
-The MVP uses all-or-nothing job completion. A package is successful only when every requested output and the ZIP have been generated. Partial success can be reconsidered after MVP usage data is available.
-
-## 10. Technical decisions recorded
-
-- Anonymous job access uses a secure HTTP-only session cookie and Redis job grants.
-- Random job IDs are identifiers, not bearer capabilities.
-- Cancellation is disabled after Packaging begins.
-- Safe infrastructure failures receive bounded automatic retries.
-- Signed download URLs are generated on demand.
-- The public counter uses a 60-second cache over a persistent Redis value.
-- Completed results can reopen in the same browser while unexpired.
-- General preferences remain locally until reset, incompatible schema, or browser eviction.
-- PostgreSQL, WebSockets, and direct browser-to-storage upload are deferred.
-
-## 11. Release gate
-
-The MVP cannot be considered release-ready until:
-
-- Every MVP functional requirement has a passing verification result or approved documented exception.
-- Security, privacy, accessibility, cleanup, and idempotency requirements pass.
-- The production libvips build supports every required output encoder.
-- Progressive configuration and local autosave pass cross-browser tests.
-- Autosave inspection confirms that no image data or sensitive job access data is stored.
-- The test-image matrix covers orientation, transparency, animation, color profile, corrupt input, size limits, and every supported output.
-- Generated HTML validates and generated React/Next.js examples pass type or build checks.
+All MVP requirements must pass (or have approved exceptions), including security, privacy, accessibility, cleanup, idempotency, encoder verification, cross-browser autosave, test-image matrix coverage, and generated-code validation. Full release gates in the [Test Plan](./test-plan-and-test-image-matrix.md) §32.

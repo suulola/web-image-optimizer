@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **System type:** Unauthenticated server-side web application  
@@ -193,6 +193,7 @@ The bucket must be private with public listing and anonymous object access disab
 Responsible for:
 
 - Finding expired, failed, cancelled, abandoned, or incomplete jobs
+- Detecting Queued or Processing jobs with expired leases and safely requeueing them within their retry budget
 - Revoking access at expiration
 - Deleting source, preview, output, package, and temporary objects
 - Removing sensitive Redis fields
@@ -371,7 +372,13 @@ Cache-Control: no-store
 
 Public immutable configuration or counter responses may define explicit short caching instead of `no-store`.
 
-### 8.4 Problem response
+### 8.4 Internal synthetic-test marking
+
+Production smoke tests may mark a job as synthetic only by sending a signed internal header through a non-public test path. The public edge must strip that header from ordinary client traffic, and the API must validate the signature with a dedicated service credential before setting `synthetic_test_job`.
+
+Public JSON and multipart payloads never accept a synthetic-test field. Failed authentication creates a normal counted job or rejects the internal request according to deployment policy; it must never silently grant exclusion.
+
+### 8.5 Problem response
 
 Example:
 
@@ -389,7 +396,7 @@ Example:
 
 The response must not include stack traces, storage keys, dependency messages, or internal hostnames.
 
-### 8.5 Status-code rules
+### 8.6 Status-code rules
 
 | Status | Use |
 | --- | --- |
@@ -444,7 +451,11 @@ Response includes:
     "max_upload_bytes": 26214400,
     "max_width": 12000,
     "max_height": 12000,
-    "max_pixels": 80000000
+    "max_pixels": 80000000,
+    "max_output_widths": 8,
+    "max_variants": 32,
+    "max_generated_image_bytes": 268435456,
+    "max_job_artifact_bytes": 536870912
   },
   "width_presets": [400, 800, 1200, 1600],
   "retention_seconds": 86400,
@@ -648,10 +659,11 @@ Behavior:
 2. Require Ready for configuration state.
 3. Validate against source analysis and current server configuration.
 4. Normalize formats and widths.
-5. Recalculate warnings and fallback.
-6. Record an immutable validated configuration and hash.
-7. Transition to Queued.
-8. Enqueue the conversion task.
+5. Reject more than the configured unique-width or format-width variant limit.
+6. Recalculate warnings and fallback.
+7. Record an immutable validated configuration and hash.
+8. Transition to Queued.
+9. Enqueue the conversion task.
 
 Response `202`:
 
@@ -1015,9 +1027,11 @@ Finalization uses one atomic operation:
 4. Set state to Completed.
 5. Set completion and expiration timestamps.
 6. Set `counter_incremented` true.
-7. Increment `stats:images_processed`.
+7. Increment `stats:images_processed` unless the server-authorized `synthetic_test_job` flag is true.
 
 A repeated finalization sees `counter_incremented` and does not increment again.
+
+The `synthetic_test_job` flag can be set only by an authenticated internal smoke-test mechanism. It is not accepted in public job-creation or conversion payloads.
 
 ### 13.8 Persistence requirements
 
@@ -1043,6 +1057,7 @@ An `allkeys-lru` cache configuration is not acceptable for authoritative job sta
 - Restrict API and worker roles by prefix and action.
 - Disable public website hosting.
 - Enable lifecycle safeguards.
+- Disable object versioning and cross-region replication for the transient bucket, or configure deletion of current, noncurrent, replicated, and incomplete multipart objects within the documented retention period.
 
 ### 14.2 Internal key layout
 
@@ -1196,6 +1211,7 @@ The worker:
 8. Removes unnecessary metadata.
 9. Writes each asset to a deterministic object location.
 10. Verifies the stored output before recording it.
+11. Tracks cumulative generated-image bytes and total job artifact bytes against configured limits.
 
 ### 16.2 Encoder verification
 
@@ -1233,6 +1249,8 @@ Before Packaging, every output must:
 
 Failure of any requested asset fails the all-or-nothing job.
 
+If cumulative generated images exceed 256 MiB by default, or all temporary artifacts for the job would exceed 512 MiB by default, processing stops safely and no partial package is published.
+
 ## 17. Queue semantics, retries, and cancellation
 
 ### 17.1 Delivery model
@@ -1243,9 +1261,11 @@ Recommended worker settings:
 
 - Late task acknowledgement
 - Worker prefetch of one for image tasks
-- Visibility timeout greater than the hard task timeout
+- Redis visibility timeout greater than the hard task timeout but short enough for timely lost-task recovery; start at five minutes for the initial 120-second hard timeout
 - Configurable concurrency
 - Graceful worker shutdown
+- A nonzero Celery soft-shutdown window
+- A periodic stale-job reconciler that does not depend solely on broker redelivery
 
 Exact values require staging benchmarks.
 
@@ -1283,7 +1303,17 @@ Non-retryable categories:
 - Once Packaging begins, cancellation is rejected.
 - Cancelled jobs never expose partial outputs.
 
-### 17.4 Timeouts
+### 17.4 Stale-job reconciliation
+
+At least once per minute, the scheduler inspects nonterminal jobs:
+
+- A Queued job with no live task or lease beyond the queue-age threshold is re-enqueued idempotently.
+- A Processing job with an expired lease is re-enqueued when its attempt budget remains.
+- A stale job with exhausted attempts becomes Failed with a safe retry classification.
+- The reconciler uses the immutable configuration hash and deterministic object keys.
+- A live lease or newer terminal state prevents reconciliation.
+
+### 17.5 Timeouts
 
 Initial configurable defaults:
 
@@ -1425,11 +1455,14 @@ Rules:
 
 ### 19.3 Next.js syntax
 
-The exact high-priority syntax must be selected against the Next.js version pinned in the repository.
+The exact syntax must be selected against the Next.js version pinned in the repository.
 
 The generator:
 
 - Uses the repository-supported API
+- Uses `fetchPriority="high"` for Hero/LCP by default
+- Uses `preload` only when explicitly selected and omits `loading` and `fetchPriority` in that case
+- Does not emit the deprecated `priority` prop when targeting Next.js 16 or later
 - Includes a versioned template
 - Passes type checking and build validation
 - Does not claim that generated AVIF/WebP sources are automatically consumed by `next/image`
@@ -1457,12 +1490,13 @@ All values are environment-configurable, but public copy must match production c
 
 At `expires_at`:
 
-1. Job authorization rejects manifest, preview, code, and download requests.
+1. Job authorization rejects manifest, preview, code, retry, cancel, and download requests.
 2. New signed URLs cannot be issued.
 3. Job state becomes Expired.
 4. Cleanup deletes all file objects.
 5. Redis removes sensitive source, configuration, and manifest fields.
-6. A minimal non-sensitive expired tombstone may remain briefly to render the Expired screen.
+6. The existing owning session may retain status-only access to a minimal non-sensitive expired tombstone until the earlier of session expiry or tombstone expiry.
+7. Other sessions receive the same safe unauthorized/not-found response used for inaccessible jobs.
 
 ### 20.3 Cleanup schedule
 
@@ -1477,6 +1511,8 @@ At `expires_at`:
 Object storage must have a provider lifecycle rule that deletes any object under job and quarantine prefixes after a maximum failsafe period, recommended no more than 72 hours.
 
 This is defense in depth. Application cleanup remains responsible for the advertised 24-hour behavior.
+
+The transient bucket must not preserve recoverable noncurrent or replicated file copies beyond the published retention period. Provider backup, versioning, and replication behavior must be verified before production.
 
 ### 20.5 Processed counter
 
@@ -1534,7 +1570,7 @@ Higher-assurance sandboxing may be added later if decoder risk or traffic warran
 - HTTP-only session cookie authorizes grants.
 - Session and job comparisons use server-side records.
 - Missing and unauthorized jobs produce equivalent responses.
-- Expiration revokes access before deletion completes.
+- Expiration revokes artifact and mutation access before deletion completes; only the owning session may read the minimal expired status tombstone.
 - Download signing validates manifest membership.
 
 ### 21.5 Web defenses
@@ -1738,98 +1774,29 @@ Do not assume one conversion per CPU core until peak-memory tests pass.
 - Worker autoscaling or manual scaling uses queue depth and oldest-job age.
 - Maximum queued jobs and per-session active jobs are configurable.
 - One anonymous session should have no more than two active nonterminal jobs by default.
+- Public configuration defaults to eight unique widths and 32 generated variants per job.
+- Generated images default to a cumulative 256 MiB limit; all temporary job artifacts default to 512 MiB.
 
 ## 25. Observability
 
 ### 25.1 Structured logs
 
-Required fields:
-
-- Timestamp
-- Level
-- Service
-- Environment
-- Request ID
-- Internal job ID where permitted
-- Job state
-- Safe event or error code
-- Duration
-- Worker attempt
-
-Logs use JSON in production.
+JSON in production. Required fields: timestamp, level, service, environment, request ID, job ID (internal only), job state, safe error code, duration, worker attempt.
 
 ### 25.2 Metrics
 
-API:
-
-- Request count, latency, and errors by route
-- Upload bytes and duration
-- Validation failures by safe category
-- Rate-limit events
-
-Queue and worker:
-
-- Queue depth
-- Oldest queued-job age
-- Active worker count
-- Analysis and conversion duration
-- Asset count per job
-- Retry count by category
-- Timeout and cancellation count
-- Encoder failure count
-- Peak memory where available
-
-Storage and cleanup:
-
-- Stored bytes by prefix class
-- Signed URL requests
-- Cleanup due, succeeded, retried, and failed
-- Oldest overdue artifact
-
-Business integrity:
-
-- Completed source jobs
-- Counter finalization failures
-- Duplicate-finalization attempts
-- Manifest/package verification failures
+**API:** Request count/latency/errors by route, upload bytes, validation failures, rate-limit events.
+**Queue/worker:** Queue depth, oldest job age, active workers, analysis/conversion duration, retries, timeouts, encoder failures, peak memory.
+**Storage/cleanup:** Stored bytes, signed URL requests, cleanup status (due/succeeded/retried/failed), oldest overdue artifact.
+**Business integrity:** Completed jobs, counter finalization failures, duplicate attempts, manifest verification failures.
 
 ### 25.3 Alerts
 
-Alert on:
-
-- API or worker readiness failure
-- Sustained elevated 5xx rate
-- Queue age above target
-- Worker crash loop
-- Missing encoder
-- Cleanup overdue beyond SLO
-- Storage or Redis errors
-- Counter finalization failures
-- Unexpected increase in validation or timeout failures
+Alert on: readiness failure, elevated 5xx rate, queue age, worker crash loop, missing encoder, cleanup overdue, storage/Redis errors, counter finalization failures, unusual validation/timeout spikes.
 
 ### 25.4 Health endpoints
 
-```http
-GET /health/live
-GET /health/ready
-```
-
-Liveness:
-
-- Process event loop responds
-
-API readiness:
-
-- Redis reachable
-- Required configuration loaded
-- Object-storage credentials usable through a lightweight check
-
-Worker readiness:
-
-- Redis and object storage reachable
-- Required libvips encoders pass startup verification
-
-Health responses must not expose secret configuration.
+`GET /health/live` (event loop responds) and `GET /health/ready` (Redis, config, storage, and encoders verified). Responses must not expose secrets.
 
 ## 26. Configuration
 
@@ -1890,56 +1857,11 @@ The exact package manager and Python tooling are selected during scaffolding, bu
 
 ## 28. CI/CD and release controls
 
-### 28.1 CI checks
+**CI checks:** Frontend (formatting, linting, types, tests, accessibility, build), Python (formatting, linting, types, tests, security), Container (codec smoke, vulnerability scan, non-root, health), Contract (OpenAPI, manifest schema, HTML validation, React/Next.js build, ZIP inspection).
 
-Frontend:
+**Deployment:** Immutable images promoted from staging; encoder readiness verified before traffic; rolling/blue-green deploys; graceful worker draining; schema-compatible task routing.
 
-- Formatting
-- Linting
-- Type checking
-- Unit and component tests
-- Accessibility checks
-- Production build
-
-Python:
-
-- Formatting
-- Linting
-- Static type checking
-- Unit and integration tests
-- Security-oriented tests
-
-Container:
-
-- Required codec smoke tests
-- Vulnerability scan
-- Non-root execution check
-- Health-check test
-
-Contract:
-
-- OpenAPI schema validation
-- Public manifest schema validation
-- Generated HTML validation
-- React and Next.js snippet build validation
-- ZIP manifest inspection
-
-### 28.2 Deployment
-
-- Build immutable images once.
-- Promote the same image from staging to production.
-- Run Redis and storage connectivity checks.
-- Verify encoder readiness before receiving traffic.
-- Use rolling or blue/green deployment for API and web.
-- Drain workers gracefully so active tasks are requeued safely.
-- Avoid deploying incompatible manifest or task schema changes without forward/backward handling.
-
-### 28.3 Rollback
-
-- Application rollback must not require destructive Redis migration.
-- New workers must understand currently queued task schema versions.
-- Old workers must not consume unsupported new task versions.
-- Task routing or deployment sequencing must prevent schema mismatch.
+**Rollback:** No destructive Redis migration required; workers must handle currently queued task schemas; deployment sequencing prevents schema mismatch.
 
 ## 29. Failure categories
 
@@ -1953,6 +1875,7 @@ Public categories:
 | `source_unreadable` | No | Image could not be safely decoded |
 | `invalid_configuration` | No | Conversion configuration is invalid |
 | `processing_limit` | No | Time or memory protection stopped the job |
+| `output_limit` | No | The requested job exceeded generated-image or temporary-artifact limits |
 | `temporary_storage` | Yes | Object storage failed temporarily |
 | `temporary_worker` | Yes | Worker interruption may succeed on retry |
 | `encoder_failure` | Usually no | Requested encoder failed deterministically |
@@ -1965,58 +1888,12 @@ Internal exceptions map to one safe category. The frontend never receives raw ex
 
 ## 30. Technical acceptance criteria
 
-The architecture is implementation-ready when:
+Implementation-ready when: session+grant authorization tested; job IDs are not bearer tokens; uploads stream without full-memory buffering; all processing runs in workers; atomic state transitions and stale-job reconciliation are tested; idempotent requests and bounded width/variant/artifact limits are enforced; codec readiness is enforced; all assets are verified before Packaging; the canonical manifest drives code/ZIP; the counter increments exactly once and synthetic exclusion is internal-only; signed downloads are on demand; expiration revokes access and deletes all current/noncurrent copies; no partial output is downloadable; Redis persistence is configured; logs exclude sensitive data; worker permissions are restricted; health checks and alerts exist.
 
-- Anonymous session and job-grant authorization are defined and tested.
-- Job IDs alone cannot access status, preview, manifest, code, or downloads.
-- Uploads stream into private quarantine storage without full API-memory buffering.
-- Analysis and conversion run only in workers.
-- Every job transition is atomic and state-valid.
-- Duplicate conversion requests and task delivery remain idempotent.
-- Required codecs fail readiness when unavailable.
-- Every requested asset is verified before Packaging.
-- Manifest, examples, README, and ZIP derive from one canonical model.
-- Completed state and processed counter update exactly once.
-- Downloads are signed on demand and expire after the configured short lifetime.
-- Expiration revokes access immediately and cleanup deletes every artifact.
-- Failed and cancelled partial artifacts are not downloadable.
-- Redis persistence and non-eviction settings protect authoritative data.
-- Logs and analytics exclude prohibited sensitive data.
-- Worker resource and network permissions are restricted.
-- Health checks, metrics, and launch-blocking alerts exist.
+## 31. Decisions closed
 
-## 31. Decisions closed by this specification
+Celery/Redis task queue with stale-job reconciliation; polling (not WebSockets); no PostgreSQL; API-streamed uploads (not browser-to-storage); HTTP-only cookie + Redis job grants; random job IDs (not bearer tokens); same-browser reopening until expiration; signed downloads on demand; all-or-nothing packaging in the worker; cancellation disabled after Packaging; up to 2 automatic retries; 8-width/32-variant defaults with artifact byte limits; canonical backend code generator; 60-second counter cache; internal-only synthetic test exclusion; local preferences until reset/schema change; 24-hour retention; 15-minute failed-artifact deletion target.
 
-- Celery is the MVP Redis-backed task queue.
-- Polling is the MVP job-update mechanism.
-- PostgreSQL is not used in the MVP.
-- The API streams uploads into private object storage; direct browser-to-storage upload is deferred.
-- Anonymous access uses an HTTP-only cookie and server-side job grants.
-- Random job IDs may appear in URLs but are not bearer capabilities.
-- Same-browser results reopening is supported until job expiration.
-- Signed downloads are issued on demand and are not stored in manifests.
-- Packaging is part of the worker's all-or-nothing job.
-- Cancellation is disabled after Packaging begins.
-- Safe transient failures receive up to two automatic retries after the first attempt.
-- Code previews use the canonical backend generator.
-- Counter reads use a 60-second cache; the persistent Redis counter remains authoritative.
-- General local preferences remain until reset, schema invalidation, or browser eviction.
-- Completed files expire 24 hours after completion by default.
-- Failed and cancelled artifacts target deletion within 15 minutes.
+## 32. Evidence-dependent decisions
 
-## 32. Evidence-dependent implementation decisions
-
-These decisions require implementation benchmarks or provider selection rather than additional product scope:
-
-- Production S3-compatible provider
-- Managed Redis provider and backup policy
-- Exact Python, FastAPI, Celery, Redis, pyvips, libvips, and Next.js versions
-- Exact libvips operating-system packages and AVIF codec build
-- Worker CPU, memory, and concurrency
-- Maximum safe conversion timeout
-- Final photograph-versus-graphic thresholds
-- Final quality defaults
-- Production rate limits
-- Hosting platform and autoscaling thresholds
-
-Each must be recorded in deployment configuration or a short architecture decision record before production launch.
+Require benchmarks or provider selection before production: S3 provider, managed Redis, exact package versions (Python, FastAPI, Celery, pyvips, libvips, Next.js), AVIF codec build, worker CPU/memory/concurrency, conversion timeout, classifier thresholds, quality defaults, rate limits, and hosting/autoscaling.

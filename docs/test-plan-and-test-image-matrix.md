@@ -2,7 +2,7 @@
 
 ## Web Image Optimizer
 
-**Status:** Draft  
+**Status:** Implementation baseline
 **Version:** 0.1  
 **Last updated:** June 25, 2026  
 **Scope:** MVP release verification  
@@ -103,9 +103,9 @@ Current baseline:
 
 | Requirement group | Count |
 | --- | ---: |
-| Functional requirements | 157 |
-| Non-functional requirements | 76 |
-| Total | 233 |
+| Functional requirements | 160 |
+| Non-functional requirements | 81 |
+| Total | 241 |
 
 Counts must be recalculated automatically in CI when requirements change.
 
@@ -161,216 +161,26 @@ Each release test result records:
 
 ## 5. Test strategy
 
-### 5.1 Test pyramid
+**Test pyramid:** Static checks → Unit → Component → Contract → Integration → End-to-end → Specialized (security, accessibility, performance, usability). Favor fast deterministic tests; retain human review for visual quality, usability, screen-reader experience, and threat modeling.
 
-The test suite should favor fast deterministic tests while preserving full workflow coverage.
-
-| Level | Primary purpose | Typical execution |
-| --- | --- | --- |
-| Static checks | Formatting, types, schema, dependency, and configuration defects | Every change |
-| Unit tests | Rules, validation, naming, calculations, transitions, serializers, and generators | Every change |
-| Component tests | Frontend states, progressive sections, forms, and accessibility semantics | Every change |
-| Contract tests | OpenAPI, public manifest, problem responses, and task schemas | Every change |
-| Integration tests | Redis, storage, worker, queue, cleanup, and signed downloads | Every change or merge |
-| End-to-end tests | Browser workflows across real API and worker services | Merge and release |
-| Specialized tests | Security, accessibility, compatibility, performance, resilience, and usability | Scheduled and release |
-
-### 5.2 Automation principle
-
-Automate when a result is deterministic and repeatable.
-
-Retain human review for:
-
-- Visual compression quality
-- First-time-user usability
-- Screen-reader experience
-- Content clarity
-- Cloud permission review
-- Threat-model review
-- Operational runbook exercises
-
-Manual review must use a checklist and produce evidence.
-
-### 5.3 Independent oracles
-
-Do not validate outputs only with the same library that generated them.
-
-Use independent checks where practical:
-
-- File signatures and MIME inspection
-- Independent image decoding
-- Metadata inspection
-- ZIP inspection
-- HTML validation
-- TypeScript and framework builds
-- Object-storage API checks
-- Redis state assertions
-- Browser accessibility tree inspection
+**Independent oracles:** Validate outputs with independent tools (not the generating library) — file signatures, independent decoders, metadata inspection, ZIP inspection, HTML validation, TypeScript builds, Redis/storage assertions.
 
 ## 6. Test ownership
 
-| Area | Primary owner | Required reviewer |
-| --- | --- | --- |
-| Product rules and UX acceptance | Product/front-end engineer | Product owner |
-| API and schemas | Backend engineer | Front-end or integration owner |
-| Conversion and fixtures | Image-processing engineer | Backend engineer |
-| Queue, storage, and cleanup | Backend/platform engineer | Security or operations reviewer |
-| Security and privacy | Security owner or designated engineer | Independent technical reviewer |
-| Accessibility | Front-end accessibility owner | Manual assistive-technology tester |
-| Performance and capacity | Platform/backend engineer | Technical lead |
-| Release decision | Technical lead | Product owner |
-
-One person may hold multiple roles in a small team, but launch-blocking security and accessibility evidence should receive a second review.
+Each area has a primary owner and required reviewer. Launch-blocking security and accessibility evidence must receive an independent second review. In small teams one person may hold multiple roles.
 
 ## 7. Test environments
 
-### 7.1 Local
-
-Purpose:
-
-- Unit and component development
-- Fast integration checks
-- Fixture debugging
-
-May use:
-
-- Containerized Redis
-- S3-compatible local object storage
-- Local API and worker
-
-Local results do not satisfy production performance or cloud-permission release gates.
-
-### 7.2 CI
-
-Purpose:
-
-- Deterministic automated verification
-- Service integration
-- Container and codec tests
-
-CI must use:
-
-- Pinned dependencies
-- Ephemeral Redis
-- Ephemeral S3-compatible storage
-- Production application containers where practical
-- Fixed fixture-manifest version
-
-### 7.3 Staging
-
-Purpose:
-
-- Production-equivalent end-to-end testing
-- Browser/device testing
-- Load and failure injection
-- Cloud permission and lifecycle verification
-- Monitoring and alert testing
-
-Staging must use:
-
-- Production container images
-- Production-equivalent Redis configuration
-- Production-equivalent object storage
-- HTTPS and real reverse-proxy routing
-- The same encoder build as production
-- Non-production credentials and isolated buckets
-
-### 7.4 Production smoke environment
-
-Purpose:
-
-- Post-deployment health verification
-- Minimal synthetic workflow
-
-Production smoke tests:
-
-- Use dedicated marked test jobs
-- Do not increment the public processed-image counter
-- Use non-sensitive synthetic images
-- Clean up immediately
-- Avoid sustained load
+**Local:** Unit/component development with containerized Redis and S3. Does not satisfy production release gates.
+**CI:** Pinned dependencies, ephemeral Redis/S3, production containers, fixed fixture manifest.
+**Staging:** Production-equivalent images, Redis, S3, HTTPS, and encoder build with non-production credentials.
+**Production smoke:** Marked test jobs that don't increment the counter, clean up immediately.
 
 ## 8. Test data management
 
-### 8.1 Fixture repository
+Fixtures live under `tests/fixtures/images/` organized by category (valid, orientation, color, transparency, animation, limits, corrupt, unsupported, security, generated).
 
-Canonical fixtures live under:
-
-```text
-tests/fixtures/images/
-```
-
-Recommended structure:
-
-```text
-tests/fixtures/images/
-├── valid/
-│   ├── jpeg/
-│   ├── png/
-│   └── webp/
-├── orientation/
-├── color/
-├── transparency/
-├── animation/
-├── limits/
-├── corrupt/
-├── unsupported/
-├── security/
-└── generated/
-```
-
-### 8.2 Fixture manifest
-
-Each fixture is registered in a version-controlled manifest:
-
-```json
-{
-  "fixture_version": 1,
-  "id": "IMG-JPEG-PHOTO-01",
-  "path": "valid/jpeg/photo-landscape-baseline.jpg",
-  "sha256": "...",
-  "license": "project-generated",
-  "expected": {
-    "format": "jpeg",
-    "width": 2400,
-    "height": 1600,
-    "animated": false,
-    "transparency": "none",
-    "orientation": 1
-  }
-}
-```
-
-The manifest must include:
-
-- Stable fixture ID
-- Relative path
-- SHA-256 digest
-- Provenance and license
-- Expected decode facts
-- Sensitive or restricted handling marker
-- Applicable test groups
-
-CI fails if a fixture digest changes without a manifest update.
-
-### 8.3 Fixture privacy
-
-- Use generated, public-domain, or appropriately licensed assets.
-- Do not use personal customer images.
-- Do not embed real GPS, owner, device serial, or identity data.
-- Metadata-removal fixtures use synthetic sentinel values.
-- Malicious fixtures remain in restricted test storage when repository security tooling would expose or execute them unsafely.
-
-### 8.4 Generated boundary fixtures
-
-Large and boundary fixtures may be generated deterministically during test setup to avoid repository bloat.
-
-Generation scripts must:
-
-- Use a pinned toolchain
-- Record parameters and expected digest
-- Avoid uncontrolled memory usage
-- Never run against production storage
+Each fixture has a version-controlled manifest with stable ID, path, SHA-256 digest, license, and expected decode facts. CI fails if a digest changes without a manifest update. Use generated/public-domain assets only — no personal images, no real GPS/device/identity data. Boundary fixtures may be generated deterministically during test setup.
 
 ## 9. Canonical test-image matrix
 
@@ -480,6 +290,12 @@ These are generated for the active deployment limits.
 | IMG-LIMIT-PIXELS-MINUS | 79,999,999 pixels or nearest practical below-boundary dimensions | Eligible |
 | IMG-LIMIT-PIXELS-EXACT | 80,000,000 pixels | Eligible if inclusive |
 | IMG-LIMIT-PIXELS-PLUS | More than 80,000,000 pixels | Reject before conversion |
+| JOB-LIMIT-WIDTHS-EXACT | Eight normalized unique widths | Eligible under the default limit |
+| JOB-LIMIT-WIDTHS-PLUS | Nine normalized unique widths | Reject before queueing |
+| JOB-LIMIT-VARIANTS-EXACT | 32 format-width combinations | Eligible under the default limit |
+| JOB-LIMIT-VARIANTS-PLUS | More than 32 format-width combinations | Reject before queueing |
+| JOB-LIMIT-OUTPUT-BYTES | Generated images cross 256 MiB | Fail safely with no successful partial package |
+| JOB-LIMIT-ARTIFACT-BYTES | Total temporary job artifacts cross 512 MiB | Fail safely and schedule cleanup |
 
 If a provider or decoder cannot safely create an exact fixture, use deterministic header-level or generated dimensions that exercise the same server boundary without weakening the production check.
 
@@ -518,6 +334,10 @@ For representative fixtures, test:
 
 - One width
 - All valid presets
+- Eight unique widths at the default limit
+- Nine unique widths above the default limit
+- Exactly 32 format-width variants
+- More than 32 format-width variants
 - Source width added
 - Custom width
 - Duplicate widths
@@ -641,252 +461,23 @@ Thresholds are fixture-specific and must not replace human default-quality revie
 
 ## 12. Unit-test plan
 
-### 12.1 Recommendation rules
-
-Cover:
-
-- All FMT-001 through FMT-006 precedence cases
-- Classification unknown behavior
-- Transparency precedence
-- Width recommendation examples
-- Near-source deduplication threshold
-- Quality defaults and presets
-- Fallback selection
-- Source and output format ordering
-- Suggested `sizes`
-- Image-role loading behavior
-- Message severity and reason codes
-
-### 12.2 Validation
-
-Cover:
-
-- File and configuration schemas
-- Exact boundary inclusion
-- Width normalization and sorting
-- Quality validation
-- JPEG background validation
-- Upscaling confirmation scope
-- Alt, path, and `sizes` escaping
-- Unknown fields and schema versions
-
-### 12.3 Calculations
-
-Cover:
-
-- Aspect ratio
-- Output-height rounding
-- Variant count
-- Size-change percentage
-- Larger-than-source labeling
-- Smallest-format selection by width
-- Expiration timestamps
-
-### 12.4 Naming
-
-Cover:
-
-- Path stripping
-- Unicode normalization
-- Lowercasing
-- Unsupported-character replacement
-- Hyphen collapsing
-- Empty fallback to `image`
-- Maximum length
-- Extension mapping
-- Collision suffixes
-
-### 12.5 Job state machine
-
-Cover every allowed and forbidden transition.
-
-Assertions:
-
-- Terminal states are immutable.
-- Failed-to-Queued requires retry authorization.
-- Packaging cannot cancel.
-- Stale lease cannot finalize.
-- Finalization increments counter once.
-
-### 12.6 Code generator
-
-Snapshot and semantic tests cover:
-
-- One and multiple formats
-- One and multiple widths
-- Transparent and opaque fallback
-- All image roles
-- Preload on and off
-- Decorative and informative alt states
-- Escaped paths and alt text
-- HTML, React, Next.js, Tailwind HTML, and Tailwind React
-- Framework-valid property names
-
-Snapshots must be supplemented with parsers, type checks, or builds.
+Cover: recommendation rules (FMT-001–006, classification, transparency, widths, quality, fallback, loading behavior, reason codes), validation (schemas, boundaries, normalization, escaping), calculations (aspect ratio, height, variant count, size-change %), naming (path stripping, Unicode, collision, length limits, extension mapping), job state machine (all transitions, terminal immutability, lease/finalize/counter), and code generator (all format/width/role/alt combinations, snapshot + type-check validation).
 
 ## 13. Frontend component tests
 
-Cover:
-
-- Upload initial, drag-over, progress, analyzing, cancelled, and error states
-- Progressive-section availability and summaries
-- Format-card checkbox semantics
-- JPEG transparency controls
-- Width chips, custom entry, and upscaling dialog
-- Quality presets and advanced fields
-- Role radio group and behavior preview
-- Autosave status and restoration messages
-- Error summary and focus targets
-- Processing stages, reconnecting, retry, and cancellation
-- Results table and mobile cards
-- Code tabs and sub-options
-- Copy and download local pending states
-- Expired and lost-access screens
-
-Component tests include automated accessibility checks, but automated checks do not replace manual screen-reader testing.
+Cover all states for: upload flow, progressive sections, format cards, JPEG transparency, width controls, quality/role selectors, autosave, error summary, processing stages, results table/cards, code tabs, copy/download states, and error/expired screens. Include automated accessibility checks (but these don't replace manual screen-reader testing).
 
 ## 14. API contract tests
 
-### 14.1 General contract
-
-Verify:
-
-- `/api/v1` versioning
-- JSON and problem media types
-- RFC 3339 timestamps
-- Stable enum values
-- Unknown response-field tolerance
-- `X-Request-ID`
-- `Cache-Control`
-- Safe status codes
-- No internal fields in public serializers
-
-### 14.2 Session
-
-Verify:
-
-- Session creation sets Secure, HTTP-only, SameSite cookie
-- Existing session refresh is idempotent
-- Invalid or expired cookie returns safe authorization result
-- Raw cookie is absent from logs and Redis key names
-
-### 14.3 Job creation and upload
-
-Verify:
-
-- Idempotent job creation
-- Declared values are not trusted
-- Session receives job grant
-- Unauthorized session cannot upload
-- Upload streams in bounded memory
-- Disconnect aborts partial multipart upload
-- State changes to Analyzing only after source commit
-
-### 14.4 Status and preview
-
-Verify:
-
-- Sanitized source analysis
-- Correct link availability by state
-- Preview requires grant
-- Preview is bounded and metadata-free
-- Original source cannot be fetched through preview route
-- Unauthorized and nonexistent jobs have equivalent responses
-
-### 14.5 Conversion submission
-
-Verify:
-
-- Full server-side revalidation
-- Immutable configuration hash
-- Correct variant count
-- Same idempotency key returns original result
-- Same key with changed payload returns 409
-- New submission after queueing returns 409
-
-### 14.6 Cancellation and retry
-
-Verify:
-
-- Allowed cancellation states
-- Packaging cancellation returns 409
-- UI cannot infer cancellation before confirmed state
-- Retry available only for retryable Failed jobs
-- Retry preserves logical job and configuration
-
-### 14.7 Manifest, code, and downloads
-
-Verify:
-
-- Manifest only for Completed and unexpired jobs
-- No storage references or signed URLs in public manifest
-- Code endpoint does not persist shared edits
-- Asset download validates manifest membership
-- Package download references correct object
-- Signed URL lifetime is configured correctly
-- Expired job cannot refresh a URL
+Verify: versioning, media types, timestamps, status codes, no internal fields in public serializers, session cookie security, idempotent job creation, streaming uploads, bounded memory, sanitized analysis, preview authorization, full server-side revalidation, idempotency-key behavior, cancellation state guards, manifest/code/download authorization, and signed URL lifecycle.
 
 ## 15. Integration-test plan
 
-### 15.1 Redis
-
-Verify:
-
-- Atomic transitions
-- Lease acquisition and expiration
-- Stale-worker rejection
-- Idempotency-key behavior
-- Cancellation flag
-- TTL application
-- Persistent counter
-- Non-eviction configuration in staging
-
-### 15.2 Object storage
-
-Verify:
-
-- Bucket is private
-- Public listing and anonymous GET fail
-- Quarantine source is inaccessible through signed-download API
-- Worker writes only allowed prefixes
-- API cannot create public ACLs
-- Cleanup role deletes only assigned prefixes
-- Lifecycle safeguard is configured
-
-### 15.3 Queue and worker
-
-Verify:
-
-- At-least-once duplicate delivery
-- Late acknowledgement behavior
-- Worker restart and requeue
-- Retry backoff and attempt ceiling
-- Missing encoder readiness failure
-- Graceful shutdown
-- Queue depth and oldest-job metrics
-
-### 15.4 Packaging
-
-Verify:
-
-- ZIP derives from completed manifest
-- Every declared image exists
-- Every expected example exists
-- README includes required settings and reminders
-- Original upload is absent
-- Duplicate and missing entries fail the job
-- Archive entry paths are safe
-
-### 15.5 Cleanup
-
-Verify:
-
-- Success, failure, cancellation, abandonment, and expiration paths
-- Deleting already-missing objects is successful
-- Transient storage error retries
-- Persistent error alerts
-- Sensitive Redis fields removed
-- Expired tombstone remains only as configured
+**Redis:** Atomic transitions, lease lifecycle, idempotency, cancellation flags, TTL, persistent counter, non-eviction config.
+**Object storage:** Private bucket, no public access, quarantine isolation, prefix-scoped writes, lifecycle safeguards, and no retained noncurrent or replicated file copies beyond policy.
+**Queue/worker:** Duplicate delivery, restart/requeue, stale-lease reconciliation, retry limits, missing encoder failure, graceful and forced shutdown.
+**Packaging:** ZIP matches manifest, all images and examples present, original upload absent, safe archive paths.
+**Cleanup:** All terminal paths, idempotent deletion, transient retries, persistent-error alerts, sensitive field removal.
 
 ## 16. End-to-end browser scenarios
 
@@ -978,696 +569,109 @@ Verify:
 
 ## 17. Generated-code verification
 
-### 17.1 HTML
-
-Verify:
-
-- Markup parses and validates.
-- AVIF precedes WebP.
-- Fallback is correct.
-- `srcset` contains only generated assets.
-- Width descriptors match files.
-- `sizes`, width, height, alt, loading, decoding, and fetch priority match configuration.
-- One-width output omits redundant `srcset`.
-
-### 17.2 React
-
-Verify:
-
-- JSX parses and type checks.
-- Uses `srcSet`, `className`, and `fetchPriority`.
-- Escaping prevents code injection.
-- Component compiles in the supported React project.
-
-### 17.3 Next.js
-
-Verify against the repository-pinned Next.js version:
-
-- Import is valid.
-- Component type checks and builds.
-- Width, height, and `sizes` are correct.
-- Current supported high-priority syntax appears only for Hero/LCP.
-- Generated text accurately explains runtime optimization.
-
-### 17.4 Tailwind
-
-Verify:
-
-- HTML and React variants compile where applicable.
-- Conservative classes are present.
-- Crop classes are absent.
-- Classes are discoverable by the configured Tailwind build.
-
-### 17.5 Injection cases
-
-Test alt text and path values containing:
-
-- Quotes
-- Apostrophes
-- Ampersands
-- Angle brackets
-- Newlines
-- Unicode
-- JSX-like expressions
-- Script-like strings
-
-Output must remain syntactically valid and semantically escaped.
+**HTML:** Validates, correct source ordering, `srcset` matches manifest, role-based attributes, single-width omits `srcset`.
+**React:** JSX parses, type checks, correct attributes (`srcSet`, `fetchPriority`), compiles.
+**Next.js:** Builds against the pinned version, uses `fetchPriority="high"` for Hero/LCP by default, uses `preload` only when explicitly selected, avoids invalid prop combinations, emits no deprecated `priority` prop for Next.js 16+, and accurately explains runtime optimization.
+**Tailwind:** Compiles, conservative classes present, no crop classes.
+**Injection:** Test alt text and paths with quotes, angle brackets, newlines, Unicode, JSX expressions, and script strings — output must remain syntactically valid and escaped.
 
 ## 18. Security test plan
 
-### 18.1 Authorization
-
-Test:
-
-- Job ID without cookie
-- Wrong session cookie
-- Expired session
-- Revoked grant
-- Guessed random IDs
-- Cross-job asset ID
-- Manifest, preview, code, and download routes
-- Equivalent nonexistent/unauthorized response behavior
-
-### 18.2 CSRF and origin
-
-Test state-changing requests with:
-
-- Missing Origin
-- Untrusted Origin
-- Cross-site form submission
-- Disallowed content type
-- Spoofed forwarded host
-- Valid same-origin request
-
-### 18.3 Upload attacks
-
-Test:
-
-- MIME and extension spoofing
-- Polyglot files
-- Truncated files
-- Excessive metadata
-- Decompression bomb
-- Slow upload
-- Client disconnect
-- Multiple multipart files
-- Path-like filenames
-- Unsupported SVG containing active content
-
-### 18.4 Resource exhaustion
-
-Test:
-
-- Maximum accepted dimensions
-- Maximum accepted pixels
-- Many output combinations within limits
-- AVIF-heavy concurrent jobs
-- Queue saturation
-- Worker memory pressure
-- Processing hard timeout
-- Per-session active-job limit
-- Rate limits
-
-### 18.5 Storage and downloads
-
-Test:
-
-- Public bucket access
-- Object listing
-- Prefix traversal
-- Signing arbitrary object keys
-- Signing asset from another job
-- Signed URL expiry
-- Content-Disposition injection
-- Public ACL creation
-
-### 18.6 Archive security
-
-Test:
-
-- `../` entry names
-- Absolute paths
-- Backslash traversal
-- Duplicate names
-- Unicode path ambiguity
-- Original source inclusion
-
-### 18.7 Web injection
-
-Test filenames, metadata, errors, alt text, paths, and `sizes` for:
-
-- HTML injection
-- Attribute injection
-- React/JSX injection
-- Reflected and stored XSS
-- Log injection
-
-### 18.8 Dependency and container review
-
-Release evidence includes:
-
-- Dependency vulnerability scan
-- Container vulnerability scan
-- Non-root execution
-- Read-only filesystem verification
-- Linux capability review
-- Worker egress and ingress review
-- Required codec inventory
-
-No unresolved critical vulnerability is permitted without a documented, time-bound exception approved by the technical and security owners.
+**Authorization:** Job ID without cookie, wrong/expired session, revoked grants, guessed IDs, cross-job access, equivalent nonexistent/unauthorized responses.
+**CSRF:** Missing/untrusted Origin, cross-site form submission, disallowed content type.
+**Security headers:** HSTS, CSP, MIME-sniffing prevention, frame restrictions, and referrer policy on production-equivalent responses.
+**Upload attacks:** MIME/extension spoofing, polyglot files, truncated files, excessive metadata, decompression bombs, SVG with active content.
+**Resource exhaustion:** Maximum dimensions/pixels, unique-width and variant limits, cumulative generated-byte and total-artifact limits, AVIF-heavy concurrent jobs, queue saturation, memory pressure, timeouts, rate limits.
+**Storage:** Public access attempts, prefix traversal, cross-job signing, signed URL expiry, Content-Disposition injection.
+**Archive:** Path traversal (`../`, absolute, backslash), duplicate names, original source inclusion.
+**Web injection:** HTML/attribute/JSX injection and XSS through filenames, metadata, errors, alt text, and paths.
+**Dependencies:** Vulnerability scans, non-root execution, read-only filesystem, capability review, worker network restrictions. No unresolved critical vulnerability without a documented, time-bound exception.
 
 ## 19. Privacy test plan
 
-### 19.1 Browser storage inspection
-
-Inspect local storage, session storage, IndexedDB, Cache Storage, and accessible cookies.
-
-Confirm absence of:
-
-- Source and output bytes
-- Preview blobs
-- EXIF values
-- Signed URLs
-- Raw session cookie
-- Job grants
-- Storage keys
-
-### 19.2 Logging inspection
-
-Run workflows with unique synthetic sentinels in:
-
-- Filename
-- EXIF fields
-- Alt text
-- Asset path
-- `sizes`
-
-Search API, worker, edge, monitoring, and analytics outputs. Prohibited sentinels must not appear.
-
-### 19.3 Analytics inspection
-
-Verify events contain only approved names and non-sensitive categories.
-
-Confirm no:
-
-- Filename
-- Image metadata
-- Job token
-- Signed URL
-- User-entered code preference
-
-### 19.4 Deletion verification
-
-After cleanup:
-
-- Object keys no longer exist.
-- Signed URL renewal fails.
-- Old signed URLs fail after their own expiry.
-- Sensitive Redis fields are gone.
-- Application shows only safe expiration information.
-- Backup and provider lifecycle behavior matches the published policy and operational documentation.
+**Browser storage:** Confirm absence of image bytes, preview blobs, EXIF, signed URLs, session cookie, job grants, and storage keys.
+**Logging:** Run workflows with synthetic sentinels in filename/EXIF/alt/path/sizes — search all outputs to confirm absence.
+**Analytics:** Verify events contain only approved non-sensitive categories.
+**Deletion:** After cleanup, object keys gone, signed URL renewal fails, sensitive Redis fields removed, application shows only safe expiration info.
 
 ## 20. Accessibility test plan
 
-### 20.1 Automated checks
-
-Run accessibility rules on:
-
-- Landing initial and error states
-- Upload progress
-- Every Configure section
-- Blocked submission
-- Processing and reconnecting
-- Results table/cards
-- Code tabs and copy confirmation
-- Every Error/Unavailable state
-
-Automated violations fail CI according to agreed severity policy.
-
-### 20.2 Keyboard-only workflow
-
-Complete:
-
-- File-picker upload
-- Progressive configuration
-- Format and width edits
-- Upscaling dialog
-- Conversion submission
-- Cancellation
-- Results navigation
-- Code tabs
-- Copy actions
-- Individual and ZIP downloads
-- Start-over action
-
-Verify visible focus and no traps.
-
-### 20.3 Screen-reader matrix
-
-At minimum:
-
-- VoiceOver with Safari on macOS
-- NVDA with Firefox or Chrome on Windows
-
-Recommended when available:
-
-- VoiceOver on iOS Safari
-- TalkBack on Android Chrome
-
-Verify:
-
-- Page headings and landmarks
-- Upload instructions
-- Progressive-section state
-- Field descriptions and errors
-- Error-summary links
-- Live-region restraint
-- Dialog focus
-- Processing-stage announcements
-- Table/card comprehension
-- Tab semantics
-- Copy confirmation
-
-### 20.4 Visual accessibility
-
-Verify:
-
-- WCAG AA text and control contrast
-- Non-color state indicators
-- 200% text zoom
-- Browser zoom up to 400% where applicable to WCAG reflow checks
-- 320 CSS-pixel viewport
-- Reduced motion
-- High-contrast or forced-colors behavior where supported
+**Automated:** Run accessibility rules on all screens and states; violations fail CI.
+**Keyboard-only:** Complete full workflow (upload through download) with visible focus and no traps.
+**Screen reader:** VoiceOver/Safari (macOS) and NVDA/Chrome (Windows) minimum; verify headings, landmarks, section state, errors, live regions, dialog focus, and copy confirmation.
+**Visual:** AA contrast, non-color indicators, 200% zoom, 320px viewport, reduced motion, forced colors.
 
 ## 21. Browser and device matrix
 
-At release time, test the latest two stable versions of:
-
-- Chrome desktop
-- Edge desktop
-- Firefox desktop
-- Safari desktop
-
-Mobile:
-
-- Current iOS Safari on a supported iPhone-size viewport
-- Current Chrome on Android
-
-Additional responsive coverage:
-
-- 320 CSS pixels
-- 375–390 CSS pixels
-- Tablet portrait
-- Standard laptop
-- Wide desktop
-
-Core workflow tests must run in every required browser. Less critical code-copy and visual variations may use a risk-based subset if documented.
+Desktop: latest 2 stable versions of Chrome, Edge, Firefox, Safari. Mobile: current iOS Safari + Chrome on Android. Viewports: 320px, 375–390px, tablet portrait, laptop, wide desktop. Core workflows must run in every required browser.
 
 ## 22. Performance and capacity plan
 
-### 22.1 Performance profiles
+Six test profiles from P1 (small JPEG, one output) to P6 (AVIF-heavy concurrent jobs). Measure API latency, upload throughput, analysis/conversion duration, worker memory, and storage I/O.
 
-| Profile | Example | Purpose |
-| --- | --- | --- |
-| P1 Small | 320 px JPEG, one format and width | Minimum overhead |
-| P2 Typical photo | 2400×1600 JPEG, three formats, five widths | Primary target |
-| P3 Transparent graphic | 1600×1200 RGBA PNG, three formats, four widths | Alpha workload |
-| P4 Screenshot | 2560×1440 PNG, WebP and PNG, four widths | Sharp-edge workload |
-| P5 Maximum accepted | Near byte/pixel limits, maximum valid outputs | Resource boundary |
-| P6 AVIF-heavy | Several large photo jobs with AVIF | CPU saturation |
+**Release targets:** API p95 < 500 ms, analysis < 3 s, conversion < 30 s, state visibility < 2 s.
 
-### 22.2 API load
+**Concurrency benchmark:** Test P2/P3/P6 workloads at each concurrency level — select based on stable p95, no OOM kills, acceptable CPU, and no sustained queue growth.
 
-Measure:
-
-- Health and status p50, p95, p99
-- Job creation latency
-- Upload throughput and API memory
-- Counter endpoint latency and cache behavior
-- Download-signing latency
-- Error rate
-
-Release target:
-
-- Health and status p95 below 500 ms under expected MVP load.
-
-### 22.3 Analysis and conversion
-
-Measure:
-
-- Queue wait
-- Analysis duration
-- Per-format encoding duration
-- Total job duration
-- Peak worker RSS
-- Temporary disk
-- Object-storage bytes and requests
-
-Release targets:
-
-- Typical analysis under 3 seconds.
-- Typical conversion under 30 seconds.
-- State changes visible within 2 seconds.
-
-Targets are evaluated on production-equivalent infrastructure with documented concurrency.
-
-### 22.4 Concurrency benchmark
-
-Run each worker concurrency candidate against:
-
-- P2 mixed workload
-- P3 transparent workload
-- P6 AVIF-heavy workload
-
-Select concurrency based on:
-
-- Stable p95 duration
-- No memory-limit kills
-- Acceptable CPU saturation
-- No sustained queue growth at expected load
-- Safe behavior under one worker restart
-
-### 22.5 Soak and spike tests
-
-Soak:
-
-- Sustained expected load for at least two hours
-- Verify no memory leak, orphan objects, stranded jobs, or counter drift
-
-Spike:
-
-- Short burst above expected load
-- Verify backpressure, rate limits, queue recovery, and API responsiveness
-
-### 22.6 Performance regression
-
-Store baseline results by:
-
-- Commit
-- Container digest
-- Encoder version
-- Worker resources
-- Fixture profile
-
-Material regression requires investigation or approved explanation.
+**Soak (2+ hours):** No memory leaks, orphan objects, stranded jobs, or counter drift.
+**Spike:** Verify backpressure, rate limits, and recovery.
 
 ## 23. Reliability and failure-injection plan
 
-Inject:
-
-- API restart during upload and polling
-- Worker termination during analysis
-- Worker termination during conversion
-- Worker termination after outputs but before finalization
-- Redis temporary outage
-- Object-storage timeout
-- Object-storage upload failure
-- Package upload failure
-- Counter finalization failure
-- Cleanup deletion failure
-- Monitoring endpoint failure
-
-Verify:
-
-- No false Completed state
-- Safe retries
-- No duplicate visible assets
-- No duplicate counter increment
-- No stranded jobs beyond recovery threshold
-- No downloadable partial outputs
-- Alerts trigger where specified
+Inject failures at: API restart, worker termination (during analysis/conversion/pre-finalization), Redis outage, storage timeout, package upload failure, counter finalization failure, cleanup failure, monitoring failure. Verify: no false Completed, safe retries, no duplicate assets/counter increments, no downloadable partials, alerts trigger.
 
 ## 24. Retention and time-controlled tests
 
-Use a controllable clock or shortened isolated retention values.
-
-Test:
-
-- Empty upload reservation at 30 minutes
-- Abandoned analyzed job
-- Completed job at 24 hours
-- Failed/cancelled deletion target
-- Session expiration
-- Signed URL expiration
-- Object-storage lifecycle fallback
-
-Do not wait wall-clock production durations in routine CI.
-
-At least one staging release test must validate real scheduler behavior rather than only mocked time.
+Use controllable clocks or shortened retention. Test: upload reservation (30 min), abandoned jobs, completion expiration (24 h), failed/cancelled cleanup, session/URL expiration, storage lifecycle fallback. At least one staging test must validate real scheduler behavior.
 
 ## 25. Counter integrity plan
 
-Test:
-
-- Initial zero
-- One successful job
-- Multiple variants in one job
-- Failed job
-- Cancelled job
-- Rejected upload
-- Automatic retry
-- Duplicate conversion request
-- Duplicate Celery delivery
-- Concurrent completion of many jobs
-- Redis restart
-- Application deployment
-- Job expiration
-- Public cache delay and refresh
-- Marked production smoke job exclusion
-
-Pass condition:
-
-```text
-public historical count =
-unique non-test logical source jobs finalized Completed exactly once
-```
+Test: initial zero, single job, multi-variant job, failed/cancelled/rejected jobs, retries, duplicate delivery, concurrent completion, Redis restart, deployment, expiration, cache behavior, authenticated internal smoke-job exclusion, and rejection or ignoring of any public attempt to set the synthetic-test flag. Pass condition: `count = unique non-test source jobs finalized Completed exactly once`.
 
 ## 26. Observability and operational tests
 
-Verify:
-
-- Liveness and readiness behavior
-- Missing encoder fails worker readiness
-- Redis failure fails readiness appropriately
-- Metrics exist for every required category
-- Alerts fire and recover
-- User validation errors are distinct from server errors
-- Request IDs correlate API and worker events
-- Sensitive values are redacted
-- Queue-age alert triggers
-- Cleanup-overdue alert triggers
-- Counter-finalization alert triggers
-
-Runbook exercises:
-
-- Drain and restart workers
-- Recover a queue backlog
-- Investigate a failed cleanup
-- Rotate storage or Redis credentials
-- Roll back an application deployment
+Verify health/readiness, missing-encoder failure, metrics coverage, alert fire/recovery, error categorization, request-ID correlation, sensitive-value redaction. Runbook exercises: worker drain, queue recovery, cleanup investigation, credential rotation, deployment rollback.
 
 ## 27. Usability testing
 
-### 27.1 Participants
-
-Recruit representative participants from:
-
-- Frontend developers
-- Designers or no-code users
-- Small-site owners or content managers
-
-Recommended formative round:
-
-- Five to eight participants total
-
-### 27.2 Core task
-
-> Turn the supplied large image into responsive website assets, choose an appropriate loading strategy, download the package, and identify the code you would use.
-
-Observe:
-
-- Whether users understand supported inputs
-- Whether privacy and retention are noticed
-- Whether recommendations reduce uncertainty
-- Format and width comprehension
-- Quality-control comprehension
-- Hero/LCP versus below-the-fold understanding
-- Ability to find downloads and code
-- Confidence customizing alt text, paths, and `sizes`
-
-### 27.3 Usability exit criteria
-
-- Every participant completes the core flow without facilitator instruction that reveals the next control.
-- No repeated critical misunderstanding causes unsafe output.
-- Blocking usability defects are fixed or explicitly reviewed before release.
-
-Usability findings do not replace accessibility testing.
+5–8 participants (developers, designers, content managers). Core task: convert a large image, choose loading strategy, download package, identify code. Exit criteria: all participants complete without facilitator instruction; no repeated critical misunderstanding; blocking defects fixed before release.
 
 ## 28. Visual regression
 
-Capture stable screenshots for:
-
-- Landing initial and upload-error states
-- Configure desktop and mobile
-- JPEG transparency warning
-- Upscaling dialog
-- Processing stages
-- Results table and mobile cards
-- Code tabs
-- Expired and lost-access states
-
-Visual regression:
-
-- Uses deterministic fixture data and fonts
-- Masks dynamic timestamps and IDs
-- Does not approve changes without review
-- Supplements semantic and accessibility tests
+Stable screenshots for all screens and key states using deterministic fixtures. Mask dynamic values, require review for changes.
 
 ## 29. Test execution cadence
 
-### 29.1 Every change
-
-- Formatting and linting
-- Type checking
-- Unit tests
-- Component tests
-- Schema and contract tests
-- Generated-code snapshot and compile tests
-- Targeted integration tests
-
-### 29.2 Merge to main
-
-- Full unit and integration suite
-- Core end-to-end workflows
-- Container codec smoke tests
-- Automated accessibility checks
-- ZIP and manifest inspection
-- Dependency and container scan
-
-### 29.3 Nightly or scheduled
-
-- Full browser automation
-- Expanded fixture matrix
-- Failure injection
-- Cleanup and time-controlled tests
-- Performance smoke
-- Security dynamic scan
-
-### 29.4 Release candidate
-
-- Full requirement traceability report
-- Complete supported input/output matrix
-- Staging end-to-end suite
-- Manual accessibility
-- Browser/device matrix
-- Security and privacy review
-- Production-equivalent load tests
-- Cleanup and expiration tests
-- Alert and runbook exercises
-- Usability findings review
-
-### 29.5 Post-deployment
-
-- Health checks
-- Synthetic test job excluded from counter
-- Upload, analysis, conversion, manifest, and download smoke
-- Verify monitoring and no new elevated error rate
-- Immediate synthetic cleanup
+**Every change:** Static checks, unit, component, contract, snapshot/compile, targeted integration.
+**Merge:** Full suite, e2e, codec smoke, accessibility, ZIP inspection, dependency scan.
+**Nightly:** Browser automation, expanded fixtures, failure injection, cleanup tests, performance, security scan.
+**Release candidate:** Full traceability report, complete input/output matrix, staging e2e, manual accessibility, browser/device matrix, security/privacy review, load tests, runbook exercises.
+**Post-deployment:** Health checks, synthetic smoke (excluded from counter), monitoring verification.
 
 ## 30. Defect classification
 
 | Severity | Definition | Release effect |
 | --- | --- | --- |
-| S0 Critical | Data exposure, arbitrary code execution, uncontrolled destructive action, or broad outage | Immediate stop; release prohibited |
-| S1 High | Core flow unavailable, private files accessible, cleanup broken, corrupt outputs, false Completed state, or counter integrity failure | Release prohibited |
-| S2 Medium | Important workflow defect with a workaround, significant accessibility failure, or incorrect guidance | Fix or explicit release exception |
-| S3 Low | Cosmetic, minor content, or low-impact edge defect | May defer with tracking |
+| S0 Critical | Data exposure, code execution, broad outage | Release prohibited; no exceptions |
+| S1 High | Core flow broken, private files accessible, corrupt outputs, counter failure | Release prohibited |
+| S2 Medium | Important defect with workaround, significant accessibility failure | Fix or explicit exception |
+| S3 Low | Cosmetic or low-impact edge defect | May defer with tracking |
 
-Any WCAG A or AA failure blocking the core workflow is at least S2 and may be S1 depending on impact.
+WCAG A/AA core-workflow failures are at least S2.
 
-## 31. Test pass criteria
+## 31. Test pass and flaky-test policy
 
-A test passes only when:
-
-- Preconditions are controlled and recorded.
-- Actual result matches every stated expectation.
-- No prohibited side effect occurs.
-- Required cleanup completes.
-- Evidence is retained.
-
-A flaky test is not considered passing merely because a retry succeeds.
-
-Flaky tests must:
-
-- Be reported
-- Receive an owner
-- Be fixed or quarantined with an expiry
-- Not silently disappear from release reporting
+A test passes when preconditions are controlled, all expectations match, no prohibited side effects occur, and evidence is retained. Flaky tests are not considered passing on retry — they must be reported, owned, and fixed or quarantined.
 
 ## 32. Release gates
 
-Public MVP release is blocked unless all are true:
-
-- All 233 baseline requirements have passing evidence or approved exceptions.
-- No open S0 or S1 defect exists.
-- No unapproved S2 defect affects core workflow, privacy, security, accessibility, or data integrity.
-- JPEG, PNG, and WebP input matrices pass.
-- AVIF, WebP, JPEG, and PNG output matrices pass.
-- Orientation 1–8 pass.
-- Transparency preserve and flatten paths pass.
-- Metadata sentinel values are absent from outputs, logs, analytics, and browser storage.
-- Required encoder startup and smoke tests pass in the production image.
-- Generated HTML validates.
-- React and Next.js examples build against pinned versions.
-- ZIP and manifest consistency pass.
-- Anonymous authorization and signed-download tests pass.
-- Counter concurrency and restart tests pass.
-- Expiration and cleanup tests pass.
-- WCAG 2.2 AA audit has no launch-blocking finding.
-- Supported browser and mobile workflows pass.
-- Production-equivalent performance targets pass or receive an approved capacity decision.
-- Monitoring, alerts, and operational runbooks are verified.
-- User-facing privacy and retention copy matches deployed configuration.
+All 241 requirements pass (or have approved exceptions), no S0/S1 defects, input/output matrices pass, orientation 1–8 pass, transparency/metadata/encoder/HTML/React/Next.js/ZIP/authorization/counter/cleanup/accessibility/browser/performance/monitoring/privacy tests pass.
 
 ## 33. Release exceptions
 
-An exception must include:
+Must include: requirement/test ID, user impact, security/privacy/accessibility assessment, workaround, scope, owner, target fix date, and lead+owner approvals. S0 cannot receive exceptions; S1 exceptions are not permitted for MVP.
 
-- Requirement or test ID
-- Defect and user impact
-- Security, privacy, accessibility, and data-integrity assessment
-- Workaround
-- Scope and duration
-- Owner
-- Target fix date
-- Technical lead approval
-- Product owner approval
-- Security or accessibility approval when applicable
-
-S0 defects cannot receive release exceptions.
-
-S1 exceptions are not permitted for public MVP release.
-
-## 34. Test deliverables
-
-Release evidence includes:
-
-- Requirement traceability report
-- Automated suite report
-- Fixture manifest and digest report
-- Input/output matrix report
-- Browser/device report
-- Accessibility audit
-- Security and privacy report
-- Performance and capacity report
-- Cleanup and retention report
-- Dependency and container scan
-- Usability findings
-- Open-defect and exception report
-- Release sign-off
-
-## 35. Initial traceability map
+## 34. Traceability map
 
 | Requirement groups | Primary test sections |
 | --- | --- |
@@ -1680,18 +684,6 @@ Release evidence includes:
 | NFR-REL, NFR-DAT | 15, 23–25 |
 | NFR-SEC, NFR-PRI | 18–19 |
 | NFR-ACC, NFR-USA, NFR-COM | 20–21, 27–28 |
-| NFR-MNT, NFR-OBS | 26, 29, 34 |
+| NFR-MNT, NFR-OBS | 26, 29 |
 
-The detailed automated traceability report must list individual requirement IDs. This grouped map is not a substitute for that report.
-
-## 36. Completion criteria for the documentation phase
-
-The documentation phase is complete when:
-
-- This test plan is reviewed against all other product documents.
-- No MVP requirement lacks a planned verification method.
-- Test fixtures can be created or sourced legally and safely.
-- Evidence-dependent architecture values have named benchmark tests.
-- The implementation backlog includes test work with feature work rather than postponing testing to the end.
-
-After this point, the project can move into repository scaffolding and implementation planning.
+The automated traceability report must list individual requirement IDs — this grouped map is a summary only.
