@@ -7,7 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/app/.venv/bin:$PATH"
 
 RUN apt-get update \
-    && apt-get install --no-install-recommends -y libvips42 \
+    && apt-get install --no-install-recommends -y libvips42 libheif-plugin-aomenc \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system app \
     && useradd --system --gid app --home-dir /app app
@@ -17,6 +17,7 @@ WORKDIR /app
 COPY pyproject.toml uv.lock README.md ./
 COPY python ./python
 RUN uv sync --frozen --no-dev
+RUN python -c "from web_image_optimizer.conversion import verify_encoders; verify_encoders()"
 
 COPY apps/api ./apps/api
 USER app

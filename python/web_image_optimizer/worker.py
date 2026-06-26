@@ -1,6 +1,7 @@
 from celery import Celery
 
 from web_image_optimizer.config import get_settings
+from web_image_optimizer.conversion import verify_encoders
 
 settings = get_settings()
 
@@ -21,4 +22,5 @@ celery_app.conf.update(
 
 @celery_app.task(name="web_image_optimizer.healthcheck")  # type: ignore[untyped-decorator]
 def healthcheck() -> str:
+    verify_encoders()
     return "ok"

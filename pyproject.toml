@@ -50,6 +50,6 @@ mypy_path = "python"
 packages = ["web_image_optimizer"]
 
 [[tool.mypy.overrides]]
-module = ["boto3", "boto3.*", "botocore", "botocore.*", "celery", "celery.*"]
+module = ["boto3", "boto3.*", "botocore", "botocore.*", "celery", "celery.*", "pyvips"]
 ignore_missing_imports = true
 disallow_untyped_decorators = false

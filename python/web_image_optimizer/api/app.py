@@ -6,6 +6,7 @@ from botocore.config import Config
 from fastapi import FastAPI, Response, status
 
 from web_image_optimizer.config import get_settings
+from web_image_optimizer.conversion import verify_encoders
 
 app = FastAPI(title="Web Image Optimizer API", version="0.1.0")
 
@@ -45,6 +46,12 @@ def readiness(response: Response) -> dict[str, Any]:
         checks["object_storage"] = "ok"
     except Exception:
         checks["object_storage"] = "unavailable"
+
+    try:
+        verify_encoders()
+        checks["encoders"] = "ok"
+    except Exception:
+        checks["encoders"] = "unavailable"
 
     ready = all(value == "ok" for value in checks.values())
     if not ready:
