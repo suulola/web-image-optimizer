@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     s3_access_key_id: str = "web-image-optimizer"
     s3_secret_access_key: str = "local-development-only"
     s3_force_path_style: bool = True
+    session_hash_secret: str = "local-development-session-hash-secret"
 
 
 @lru_cache

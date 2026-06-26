@@ -104,7 +104,7 @@ def get_orientation(image: Any) -> int:
 
         try:
             orientation = int(value)
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             orientation = _parse_orientation_string(str(value))
 
         if 1 <= orientation <= 8:

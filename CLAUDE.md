@@ -12,6 +12,12 @@ Web Image Optimizer is a Next.js, FastAPI, Celery, Redis, and S3-compatible appl
 - Lint the frontend: `npm run lint`
 - Format the frontend: `npm run format`
 
+## Iteration tracking
+
+- After completing each prompt or implementation iteration, update `DONE.md`.
+- Each entry should include the date, prompt/task name, completed work, and validation performed.
+- Keep `DONE.md` factual and concise; it is the project handoff log for future agents and maintainers.
+
 ## Architecture
 
 - `apps/web`: Next.js App Router frontend
