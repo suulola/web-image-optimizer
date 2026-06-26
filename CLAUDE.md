@@ -6,6 +6,7 @@ Web Image Optimizer is a Next.js, FastAPI, Celery, Redis, and S3-compatible appl
 
 - Start the complete environment: `docker compose up --build`
 - Run Python tests: `uv run pytest`
+- Run pyvips tests (need libvips): `docker compose run --rm --no-deps --user root --entrypoint /bin/sh -v $(pwd)/tests:/app/tests:ro worker -c 'UV_CACHE_DIR=/tmp/uv-cache uv sync --frozen && pytest tests/'`
 - Run the frontend locally: `npm run dev`
 - Lint Python: `uv run ruff check python/ apps/api services/worker tests`
 - Format Python: `uv run ruff format python/ apps/api services/worker tests`
@@ -26,6 +27,8 @@ Web Image Optimizer is a Next.js, FastAPI, Celery, Redis, and S3-compatible appl
 - `python/web_image_optimizer`: shared Python application package
 - Redis: persistent job state, grants, queue, leases, and durable counter
 - MinIO/S3: private temporary source and output objects
+
+The API follows a layered pattern: **routes** (thin HTTP handlers) → **services** (business logic) → **repositories** (Redis/S3 data access). See [CONTRIBUTING.md](CONTRIBUTING.md) for the full developer guide with architecture diagrams, request lifecycle, and "where to find things" reference.
 
 The API must never run CPU-heavy image conversion. Workers must not expose public routes.
 

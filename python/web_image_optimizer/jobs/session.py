@@ -15,6 +15,14 @@ SESSION_TTL_SECONDS = 48 * 60 * 60
 
 
 class SessionRepository:
+    """Manages anonymous browser sessions and job-access grants in Redis.
+
+    Sessions are identified by a cryptographically random cookie value.
+    Only the HMAC-SHA256 hash is stored in Redis — the raw value never
+    appears in keys, logs, or error responses. Job grants are stored as
+    a Redis set per session, controlling which jobs a session can access.
+    """
+
     def __init__(self, redis_client: redis.Redis | None = None, secret: str | None = None) -> None:
         settings = get_settings()
         self.redis: Any = redis_client or redis.Redis.from_url(

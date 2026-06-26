@@ -74,6 +74,15 @@ class Job:
 
 
 class JobRepository:
+    """Redis-backed storage for job records, leases, and the processed-image counter.
+
+    State transitions use atomic Lua scripts to prevent race conditions.
+    Job records are Redis hashes at ``job:{job_id}``. Processing leases
+    use ``SET NX PX`` to ensure only one worker handles a job at a time.
+    The finalization script atomically sets completed state and increments
+    the counter in a single operation.
+    """
+
     def __init__(self, redis_client: redis.Redis | None = None) -> None:
         self.redis: Any = redis_client or redis.Redis.from_url(
             get_settings().redis_url, decode_responses=True

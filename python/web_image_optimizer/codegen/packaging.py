@@ -30,6 +30,7 @@ def package_manifest(
     storage: S3StorageClient,
     settings: Settings | None = None,
 ) -> PackageResult:
+    """Download assets from S3, generate code examples and README, create a ZIP, upload to S3."""
     active_settings = settings or get_settings()
     code = generate_code(manifest, _code_options_from_manifest(manifest))
     safe_source_base = safe_base_name(str(manifest["source"]["display_filename"]))

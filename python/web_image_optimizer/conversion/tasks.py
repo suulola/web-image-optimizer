@@ -95,6 +95,13 @@ def run_conversion_job(
     storage: S3StorageClient | None = None,
     settings: Settings | None = None,
 ) -> str:
+    """Process all format x width combinations, build manifest, create ZIP, finalize job.
+
+    Acquires a processing lease, generates every requested asset from the canonical
+    source, verifies each output, enters packaging, creates the ZIP, and atomically
+    sets completed state + increments the counter. Checks for cancellation between
+    each asset. All-or-nothing: any encoder failure fails the entire job.
+    """
     active_settings = settings or get_settings()
     repository = jobs or JobRepository()
     storage_client = storage or S3StorageClient()

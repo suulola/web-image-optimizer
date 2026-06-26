@@ -17,7 +17,7 @@ class EncodedImage:
 
 
 class ProcessingPipeline:
-    """Core pyvips processing pipeline for one source image."""
+    """Core pyvips processing pipeline — load, orient, resize, encode, strip metadata."""
 
     def __init__(self) -> None:
         self._pyvips = _load_pyvips()

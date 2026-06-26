@@ -40,6 +40,12 @@ def generate_code(
     manifest: dict[str, Any],
     options: CodegenOptions | None = None,
 ) -> dict[str, str]:
+    """Generate implementation code snippets from a completed manifest.
+
+    Pure function — reads no files or network. Returns a dict mapping
+    filenames (e.g. ``picture.html``, ``next-image.tsx``) to code strings.
+    Used by the worker (ZIP packaging), the API (code preview), and tests.
+    """
     opts = options or {}
     assets = _assets(manifest)
     fallback_format = manifest["configuration"]["fallback_format"]

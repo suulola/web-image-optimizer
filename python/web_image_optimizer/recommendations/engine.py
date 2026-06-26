@@ -46,6 +46,7 @@ def recommend(
     source: SourceRecommendationInput,
     settings: Settings | None = None,
 ) -> RecommendationResult:
+    """Build deterministic format, width, and quality recommendations for a source image."""
     active_settings = settings or get_settings()
     classification = classify_source(
         source.source_format,

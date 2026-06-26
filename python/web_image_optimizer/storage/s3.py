@@ -17,6 +17,13 @@ class ObjectHead(TypedDict):
 
 
 class S3StorageClient:
+    """Abstraction over S3-compatible object storage (MinIO locally, real S3 in production).
+
+    Provides upload, download, delete, signed URL generation, and prefix-based cleanup.
+    Internal key layout uses ``quarantine/{job_id}/``, ``jobs/{job_id}/outputs/``, etc.
+    The browser never sees these keys — downloads go through signed URLs.
+    """
+
     def __init__(self, boto3_client: Any | None = None, bucket: str | None = None) -> None:
         settings = get_settings()
         self.bucket = bucket or settings.s3_bucket

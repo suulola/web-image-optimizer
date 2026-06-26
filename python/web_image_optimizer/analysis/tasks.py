@@ -54,6 +54,12 @@ def analyze_source_job(
     storage: S3StorageClient | None = None,
     settings: Settings | None = None,
 ) -> str:
+    """Decode, validate, classify, and preview a source image.
+
+    Downloads the source from S3 quarantine, checks format/animation/dimensions,
+    builds recommendations, generates a bounded preview, and transitions the job
+    to ready_for_configuration. Repositories are optional for test injection.
+    """
     active_settings = settings or get_settings()
     repository = jobs or JobRepository()
     storage_client = storage or S3StorageClient()
