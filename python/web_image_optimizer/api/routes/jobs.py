@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import asyncio
+from collections.abc import AsyncIterator
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, File, Header, UploadFile, status
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, File, Header, Request, Response, UploadFile, status
+from fastapi.responses import EventSourceResponse, StreamingResponse
+from fastapi.sse import ServerSentEvent
 from pydantic import BaseModel, Field, field_validator
+from redis.exceptions import RedisError
 
 from web_image_optimizer.api.dependencies import (
     get_idempotency_repository,
@@ -45,6 +49,10 @@ router = APIRouter(tags=["Jobs"])
 
 SUPPORTED_IMAGE_ROLES = {"hero_lcp", "above_fold", "below_fold", "logo_icon"}
 PUBLIC_CODE_TARGETS = {"html", "react", "nextjs", "tailwind"}
+TERMINAL_JOB_STATES = {"completed", "failed", "cancelled", "expired"}
+SSE_RECONNECT_MS = 3000
+SSE_IDLE_REFRESH_SECONDS = 30.0
+SSE_PUBSUB_TIMEOUT_SECONDS = 15.0
 
 
 # ---------------------------------------------------------------------------
@@ -209,6 +217,24 @@ def get_job_status(
     return JobStatusResponse.model_validate(build_status_response(job_id, job))
 
 
+@router.get(
+    "/jobs/{job_id}/events",
+    response_class=EventSourceResponse,
+    response_model=None,
+)
+async def stream_job_events(
+    request: Request,
+    response: Response,
+    job_id: str,
+    job: Annotated[Job, Depends(get_job_authorized)],
+    jobs: Annotated[JobRepository, Depends(get_job_repository)],
+) -> AsyncIterator[ServerSentEvent]:
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Accel-Buffering"] = "no"
+    async for event in job_status_events(request, job_id, job, jobs):
+        yield event
+
+
 @router.get("/jobs/{job_id}/preview")
 def stream_preview(
     job_id: str,
@@ -319,3 +345,101 @@ def request_download(
     return DownloadResponse.model_validate(
         downloads.create_signed_download(job, request_body.kind, request_body.asset_id)
     )
+
+
+async def job_status_events(
+    request: Request,
+    job_id: str,
+    initial_job: Job,
+    jobs: JobRepository,
+) -> AsyncIterator[ServerSentEvent]:
+    """Yield job status updates over SSE.
+
+    The job hash remains authoritative. Redis Pub/Sub wakes active streams when
+    the job changes; occasional idle refreshes cover missed best-effort events
+    without reverting to high-frequency client polling.
+    """
+
+    last_event_id: str | None = None
+    last_refresh_at = asyncio.get_running_loop().time()
+
+    initial_event, last_event_id = status_event(job_id, initial_job, last_event_id)
+    yield initial_event
+    if is_terminal_event(initial_event):
+        return
+
+    pubsub = jobs.redis.pubsub(ignore_subscribe_messages=True)
+    channel = jobs.job_events_channel(job_id)
+    try:
+        await asyncio.to_thread(pubsub.subscribe, channel)
+        while not await request.is_disconnected():
+            message = await asyncio.to_thread(
+                pubsub.get_message,
+                timeout=SSE_PUBSUB_TIMEOUT_SECONDS,
+            )
+            now = asyncio.get_running_loop().time()
+            if message and message.get("type") == "message":
+                job = jobs.get_job(job_id)
+                if job is None:
+                    yield ServerSentEvent(
+                        data={"job_id": job_id, "state": "expired", "ui_stage": "error"},
+                        event="status",
+                        id="expired",
+                        retry=SSE_RECONNECT_MS,
+                    )
+                    return
+                event, last_event_id = status_event(job_id, job, last_event_id)
+                if event is not None:
+                    yield event
+                    if is_terminal_event(event):
+                        return
+                last_refresh_at = now
+                continue
+
+            if now - last_refresh_at >= SSE_IDLE_REFRESH_SECONDS:
+                job = jobs.get_job(job_id)
+                if job is not None:
+                    event, last_event_id = status_event(job_id, job, last_event_id)
+                    if event is not None:
+                        yield event
+                        if is_terminal_event(event):
+                            return
+                last_refresh_at = now
+            yield ServerSentEvent(comment="ping")
+    except RedisError:
+        yield ServerSentEvent(
+            data={"message": "Event stream interrupted. Reconnect or use status polling."},
+            event="stream_error",
+            retry=SSE_RECONNECT_MS,
+        )
+    finally:
+        try:
+            await asyncio.to_thread(pubsub.unsubscribe, channel)
+            await asyncio.to_thread(pubsub.close)
+        except RedisError:
+            pass
+
+
+def status_event(
+    job_id: str,
+    job: Job,
+    previous_event_id: str | None,
+) -> tuple[ServerSentEvent | None, str | None]:
+    body = build_status_response(job_id, job)
+    event_id = f"{body['state']}:{job.get('updated_at') or body.get('completed_at') or ''}"
+    if event_id == previous_event_id and body["state"] not in TERMINAL_JOB_STATES:
+        return None, previous_event_id
+    return (
+        ServerSentEvent(
+            data=body,
+            event="status",
+            id=event_id,
+            retry=SSE_RECONNECT_MS,
+        ),
+        event_id,
+    )
+
+
+def is_terminal_event(event: ServerSentEvent) -> bool:
+    data = event.data
+    return isinstance(data, dict) and data.get("state") in TERMINAL_JOB_STATES

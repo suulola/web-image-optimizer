@@ -21,6 +21,7 @@ from web_image_optimizer.api.dependencies import (
     get_settings_dependency,
     get_storage_client,
 )
+from web_image_optimizer.api.routes.jobs import job_status_events
 from web_image_optimizer.config import Settings
 from web_image_optimizer.jobs.idempotency import IdempotencyRepository
 from web_image_optimizer.jobs.repository import JobRepository, to_timestamp
@@ -172,6 +173,46 @@ def test_submit_conversion_is_idempotent_and_queues_conversion(
     stored = json.loads(job.get("validated_configuration_json", "{}"))
     assert stored["formats"] == ["avif", "webp", "jpeg"]
     assert stored["asset_path"] == "/images/"
+
+
+@pytest.mark.asyncio
+async def test_job_events_stream_initial_status(
+    api_client: TestClient,
+    redis_client: redis.Redis,
+    storage_client: S3StorageClient,
+) -> None:
+    created = _create_ready_job(api_client, redis_client, storage_client)
+    response = api_client.post(
+        f"/api/v1/jobs/{created['job_id']}/conversion",
+        headers={"Idempotency-Key": str(uuid4())},
+        json=_conversion_payload(widths=[400]),
+    )
+    assert response.status_code == 202
+
+    repository = JobRepository(redis_client)
+    job = repository.get_job(created["job_id"])
+    assert job is not None
+
+    event_stream = job_status_events(
+        _DisconnectedRequest(),
+        created["job_id"],
+        job,
+        repository,
+    )
+    event = await anext(event_stream)
+    await event_stream.aclose()
+
+    assert event.event == "status"
+    payload = event.data
+    assert isinstance(payload, dict)
+    assert payload["job_id"] == created["job_id"]
+    assert payload["state"] == "queued"
+    assert payload["ui_stage"] == "process"
+
+
+class _DisconnectedRequest:
+    async def is_disconnected(self) -> bool:
+        return True
 
 
 def test_submit_conversion_rejects_width_limits_and_variant_limits(

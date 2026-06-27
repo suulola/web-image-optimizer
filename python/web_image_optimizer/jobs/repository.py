@@ -47,6 +47,26 @@ SENSITIVE_JOB_FIELDS = {
     "progress_percent",
     "generated_image_bytes",
 }
+CLIENT_EVENT_FIELDS = {
+    "analysis_json",
+    "cancellation_requested",
+    "cleanup_due_at",
+    "completed_at",
+    "expires_at",
+    "failure_category",
+    "failure_retryable",
+    "manifest_object_ref",
+    "manifest_json",
+    "package_object_ref",
+    "preview_object_key",
+    "progress_completed_units",
+    "progress_percent",
+    "progress_total_units",
+    "recommendations_json",
+    "source_display_filename",
+    "source_size_bytes",
+    "validated_configuration_json",
+}
 
 
 class JobConflictError(RuntimeError):
@@ -120,7 +140,9 @@ class JobRepository:
             fields[field] = _encode_bool(value)
 
         self.redis.hset(key, mapping=fields)
-        return Job(fields)
+        job = Job(fields)
+        self.publish_job_event(job)
+        return job
 
     def get_job(self, job_id: str) -> Job | None:
         fields = self.redis.hgetall(self.job_key(job_id))
@@ -162,6 +184,7 @@ class JobRepository:
         job = self.get_job(job_id)
         if job is None:  # pragma: no cover - defensive guard
             raise JobConflictError("Job disappeared after transition")
+        self.publish_job_event(job)
         return job
 
     def update_job(self, job_id: str, **fields: str | int | bool | None) -> Job:
@@ -183,6 +206,8 @@ class JobRepository:
         job = self.get_job(job_id)
         if job is None:
             raise JobConflictError("Job does not exist")
+        if CLIENT_EVENT_FIELDS.intersection(fields):
+            self.publish_job_event(job)
         return job
 
     def set_expiration(self, job_id: str, expires_at: datetime) -> None:
@@ -192,6 +217,9 @@ class JobRepository:
             mapping={"expires_at": timestamp, "updated_at": utc_now()},
         )
         self.redis.expireat(self.job_key(job_id), int(expires_at.timestamp()))
+        job = self.get_job(job_id)
+        if job is not None:
+            self.publish_job_event(job)
 
     def find_expired_jobs(self, now: datetime | None = None) -> list[str]:
         now_timestamp = to_timestamp(now or datetime.now(UTC))
@@ -286,6 +314,7 @@ class JobRepository:
         job = self.get_job(job_id)
         if job is None:
             raise JobConflictError("Job does not exist")
+        self.publish_job_event(job)
         return job
 
     def public_create_job(
@@ -336,11 +365,31 @@ class JobRepository:
         job = self.get_job(job_id)
         if job is None:  # pragma: no cover - defensive guard
             raise JobConflictError("Job tombstone could not be written")
+        self.publish_job_event(job)
         return job
 
     def remove_sensitive_fields(self, job_id: str) -> None:
         self.redis.hdel(self.job_key(job_id), *sorted(SENSITIVE_JOB_FIELDS))
         self.redis.delete(self.lease_key(job_id), self.cancel_key(job_id))
+        job = self.get_job(job_id)
+        if job is not None:
+            self.publish_job_event(job)
+
+    def publish_job_event(self, job: Job) -> None:
+        payload = {
+            "job_id": job.job_id,
+            "state": job.state.value,
+            "updated_at": job.get("updated_at"),
+        }
+        try:
+            self.redis.publish(
+                self.job_events_channel(job.job_id),
+                json.dumps(payload, separators=(",", ":")),
+            )
+        except redis.RedisError:
+            # Pub/Sub is best-effort. Job state remains authoritative in Redis,
+            # and SSE clients still send occasional refresh checks.
+            return
 
     @staticmethod
     def cleanup_lock_key(job_id: str) -> str:
@@ -357,6 +406,10 @@ class JobRepository:
     @staticmethod
     def cancel_key(job_id: str) -> str:
         return f"job:{job_id}:cancel"
+
+    @staticmethod
+    def job_events_channel(job_id: str) -> str:
+        return f"job:{job_id}:events"
 
     def _iter_jobs(self) -> list[Job]:
         jobs: list[Job] = []

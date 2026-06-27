@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -46,6 +47,30 @@ def test_transition_wrong_from_state_fails_atomically(redis_client: redis.Redis)
         repository.transition(job.job_id, JobState.ANALYZING, JobState.READY_FOR_CONFIGURATION)
 
     assert repository.get_job(job.job_id).state == JobState.UPLOADING  # type: ignore[union-attr]
+
+
+def test_transition_publishes_job_event(redis_client: redis.Redis) -> None:
+    repository = JobRepository(redis_client)
+    job = repository.create_job("session-hash", "image.jpg", 10)
+    pubsub = redis_client.pubsub(ignore_subscribe_messages=True)
+    pubsub.subscribe(repository.job_events_channel(job.job_id))
+
+    try:
+        pubsub.get_message(timeout=1.0)
+        repository.transition(job.job_id, JobState.UPLOADING, JobState.ANALYZING)
+        message = None
+        for _ in range(5):
+            message = pubsub.get_message(timeout=0.2)
+            if message is not None:
+                break
+    finally:
+        pubsub.close()
+
+    assert message is not None
+    assert message["type"] == "message"
+    payload = json.loads(message["data"])
+    assert payload["job_id"] == job.job_id
+    assert payload["state"] == "analyzing"
 
 
 def test_finalize_completed_is_idempotent_and_increments_once(redis_client: redis.Redis) -> None:

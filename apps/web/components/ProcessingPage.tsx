@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { RefObject } from "react";
 
-import { useJobPolling } from "@/hooks/useJobPolling";
+import { useJobStatusStream } from "@/hooks/useJobStatusStream";
 import {
   ApiError,
   type ConversionSummary,
@@ -38,7 +38,7 @@ export function ProcessingPage({ jobId }: { jobId: string }) {
     isPermanentAccessLoss,
     isReconnecting,
     status,
-  } = useJobPolling(jobId);
+  } = useJobStatusStream(jobId);
 
   useEffect(() => {
     if (isPermanentAccessLoss) {

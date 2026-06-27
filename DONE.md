@@ -249,3 +249,12 @@ This file records what has been completed after each implementation iteration. K
 - Moved processing stage constants, process-state type guard, progress/stage labels, preview URL formatting, output summary formatting, dimensions formatting, and cancellation error mapping into `apps/web/lib/processing.ts`.
 - Kept `ProcessingPage` focused on rendering, routing side effects, mutation calls, and dialog state.
 - Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-26 — Prompt 12 Update: SSE Processing Status
+
+- Replaced active Processing-page interval polling with an SSE-first status stream at `GET /api/v1/jobs/{job_id}/events`.
+- Added Redis Pub/Sub job-change notifications from client-visible job mutations so active streams wake on real state/progress changes instead of every browser polling repeatedly.
+- Kept `GET /api/v1/jobs/{job_id}` as the restore/fallback endpoint for refresh, reconnect recovery, unsupported EventSource clients, and non-stream status reads.
+- Added a frontend `useJobStatusStream` hook that performs one initial React Query status fetch, subscribes with `EventSource`, updates the React Query cache from `status` events, and falls back to 1.5-second polling only when EventSource is unavailable.
+- Added low-frequency SSE heartbeat/refresh behavior so missed best-effort Pub/Sub events self-heal without reverting to high-frequency polling.
+- Verified the update: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle/storage integration test slices pass (`19 passed`), and Ruff check passes for touched backend files.

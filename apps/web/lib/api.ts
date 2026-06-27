@@ -304,6 +304,10 @@ export async function getJobStatus(
   });
 }
 
+export function getJobEventsUrl(jobId: string): string {
+  return `${API_BASE_URL}/jobs/${encodeURIComponent(jobId)}/events`;
+}
+
 export async function submitConversion(
   jobId: string,
   data: SubmitConversionInput,

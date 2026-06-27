@@ -30,6 +30,19 @@ export const STAGE_VIEW: Record<ProcessState["state"], StageView> = {
   },
 };
 
+const TERMINAL_STATES = new Set<JobStatus["state"]>([
+  "completed",
+  "failed",
+  "cancelled",
+  "expired",
+]);
+
+const ACTIVE_PROCESSING_STATES = new Set<JobStatus["state"]>([
+  "queued",
+  "processing",
+  "packaging",
+]);
+
 export function isProcessState(
   status: JobStatus | undefined,
 ): status is ProcessState {
@@ -39,6 +52,16 @@ export function isProcessState(
       status.state === "processing" ||
       status.state === "packaging"),
   );
+}
+
+export function isTerminalStatus(status: JobStatus | undefined): boolean {
+  return Boolean(status && TERMINAL_STATES.has(status.state));
+}
+
+export function isActiveProcessingStatus(
+  status: JobStatus | undefined,
+): boolean {
+  return Boolean(status && ACTIVE_PROCESSING_STATES.has(status.state));
 }
 
 export function stageDescription(status: ProcessState): string {
