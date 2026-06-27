@@ -8,16 +8,17 @@ from fastapi import APIRouter, Depends
 
 from web_image_optimizer.api.dependencies import get_counter_repository
 from web_image_optimizer.api.errors import ProblemException
+from web_image_optimizer.api.schemas import ImagesProcessedResponse
 from web_image_optimizer.jobs.counter import CounterRepository
 from web_image_optimizer.jobs.repository import to_timestamp
 
-router = APIRouter()
+router = APIRouter(tags=["Statistics"])
 
 
 @router.get("/stats/images-processed")
 def get_images_processed(
     counter: Annotated[CounterRepository, Depends(get_counter_repository)],
-) -> dict[str, int | str]:
+) -> ImagesProcessedResponse:
     try:
         count = counter.get_count()
     except redis.RedisError as exc:
@@ -27,7 +28,4 @@ def get_images_processed(
             title="Counter unavailable",
             detail="The processed-image counter is temporarily unavailable.",
         ) from exc
-    return {
-        "count": count,
-        "as_of": to_timestamp(datetime.now(UTC)),
-    }
+    return ImagesProcessedResponse(count=count, as_of=to_timestamp(datetime.now(UTC)))

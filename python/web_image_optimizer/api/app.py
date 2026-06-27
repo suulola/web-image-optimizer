@@ -22,7 +22,24 @@ from web_image_optimizer.api.routes.jobs import router as jobs_router
 from web_image_optimizer.api.routes.session import router as session_router
 from web_image_optimizer.api.routes.stats import router as stats_router
 
-app = FastAPI(title="Web Image Optimizer API", version="0.1.0")
+API_V1_PREFIX = "/api/v1"
+
+OPENAPI_TAGS = [
+    {"name": "Health", "description": "Unversioned infrastructure health checks."},
+    {"name": "Session", "description": "Anonymous session creation and refresh."},
+    {"name": "Configuration", "description": "Public runtime limits and defaults."},
+    {"name": "Jobs", "description": "Image upload, processing, conversion, and downloads."},
+    {"name": "Statistics", "description": "Public product counters."},
+]
+
+app = FastAPI(
+    title="Web Image Optimizer API",
+    version="0.1.0",
+    docs_url=f"{API_V1_PREFIX}/docs",
+    redoc_url=f"{API_V1_PREFIX}/redoc",
+    openapi_url=f"{API_V1_PREFIX}/openapi.json",
+    openapi_tags=OPENAPI_TAGS,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -68,7 +85,7 @@ async def request_id_and_cache_middleware(
     return response
 
 
-api_v1 = APIRouter(prefix="/api/v1")
+api_v1 = APIRouter(prefix=API_V1_PREFIX)
 api_v1.include_router(session_router)
 api_v1.include_router(config_router)
 api_v1.include_router(jobs_router)

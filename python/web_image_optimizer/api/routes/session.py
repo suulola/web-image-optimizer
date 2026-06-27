@@ -10,11 +10,12 @@ from web_image_optimizer.api.dependencies import (
     get_session_repository,
     get_settings_dependency,
 )
+from web_image_optimizer.api.schemas import SessionResponse
 from web_image_optimizer.config import Settings
 from web_image_optimizer.jobs.repository import to_timestamp
 from web_image_optimizer.jobs.session import SessionRepository
 
-router = APIRouter()
+router = APIRouter(tags=["Session"])
 
 
 @router.post("/session", status_code=status.HTTP_201_CREATED)
@@ -23,7 +24,7 @@ def create_session(
     response: Response,
     settings: Annotated[Settings, Depends(get_settings_dependency)],
     sessions: Annotated[SessionRepository, Depends(get_session_repository)],
-) -> dict[str, str]:
+) -> SessionResponse:
     session_id = request.cookies.get(SESSION_COOKIE_NAME)
     expires_at = None
 
@@ -49,4 +50,4 @@ def create_session(
         httponly=True,
         samesite="lax",
     )
-    return {"session_expires_at": to_timestamp(expires_at.astimezone(UTC))}
+    return SessionResponse(session_expires_at=to_timestamp(expires_at.astimezone(UTC)))

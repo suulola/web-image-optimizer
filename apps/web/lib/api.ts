@@ -210,8 +210,13 @@ export function uploadSource(
   });
 }
 
-export async function getJobStatus(jobId: string): Promise<JobStatus> {
-  return apiFetch(`/jobs/${encodeURIComponent(jobId)}`);
+export async function getJobStatus(
+  jobId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<JobStatus> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}`, {
+    signal: options.signal,
+  });
 }
 
 async function apiFetch<T>(

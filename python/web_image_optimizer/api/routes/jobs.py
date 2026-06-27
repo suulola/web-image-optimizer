@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, File, Header, UploadFile, status
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator
 
 from web_image_optimizer.api.dependencies import (
@@ -16,6 +16,17 @@ from web_image_optimizer.api.dependencies import (
     get_storage_client,
 )
 from web_image_optimizer.api.responses.job_responses import build_status_response
+from web_image_optimizer.api.schemas import (
+    CancelJobResponse,
+    CodePreviewResponse,
+    ConversionQueuedResponse,
+    CreateJobResponse,
+    DownloadResponse,
+    JobStatusResponse,
+    PublicManifestResponse,
+    RetryJobResponse,
+    UploadSourceResponse,
+)
 from web_image_optimizer.api.services.conversion_service import ConversionService
 from web_image_optimizer.api.services.download_service import DownloadService
 from web_image_optimizer.api.services.job_service import (
@@ -30,7 +41,7 @@ from web_image_optimizer.jobs.repository import Job, JobRepository
 from web_image_optimizer.jobs.session import SessionRepository
 from web_image_optimizer.storage.s3 import S3StorageClient
 
-router = APIRouter()
+router = APIRouter(tags=["Jobs"])
 
 SUPPORTED_IMAGE_ROLES = {"hero_lcp", "above_fold", "below_fold", "logo_icon"}
 PUBLIC_CODE_TARGETS = {"html", "react", "nextjs", "tailwind"}
@@ -150,13 +161,17 @@ def get_download_service(
 # ---------------------------------------------------------------------------
 
 
-@router.post("/jobs", status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/jobs",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CreateJobResponse,
+)
 def create_job(
     request_body: CreateJobRequest,
     session_hash: Annotated[str, Depends(get_session_hash)],
     service: Annotated[JobService, Depends(get_job_service)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-) -> JSONResponse:
+) -> CreateJobResponse:
     key = require_idempotency_key("Create-job", idempotency_key)
     result = service.create_job(
         session_hash=session_hash,
@@ -165,22 +180,33 @@ def create_job(
         declared_media_type=request_body.declared_media_type,
         idempotency_key=key,
     )
-    return JSONResponse(result, status_code=status.HTTP_201_CREATED)
+    return CreateJobResponse.model_validate(result)
 
 
-@router.post("/jobs/{job_id}/source", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/jobs/{job_id}/source",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=UploadSourceResponse,
+)
 async def upload_source(
     job_id: str,
     job: Annotated[Job, Depends(get_job_authorized)],
     service: Annotated[JobService, Depends(get_job_service)],
     file: Annotated[UploadFile, File()],
-) -> dict[str, str]:
-    return await service.upload_source(job_id, job, file)
+) -> UploadSourceResponse:
+    return UploadSourceResponse.model_validate(await service.upload_source(job_id, job, file))
 
 
-@router.get("/jobs/{job_id}")
-def get_job_status(job_id: str, job: Annotated[Job, Depends(get_job_authorized)]) -> dict[str, Any]:
-    return build_status_response(job_id, job)
+@router.get(
+    "/jobs/{job_id}",
+    response_model=JobStatusResponse,
+    response_model_exclude_none=True,
+)
+def get_job_status(
+    job_id: str,
+    job: Annotated[Job, Depends(get_job_authorized)],
+) -> JobStatusResponse:
+    return JobStatusResponse.model_validate(build_status_response(job_id, job))
 
 
 @router.get("/jobs/{job_id}/preview")
@@ -198,7 +224,11 @@ def stream_preview(
     )
 
 
-@router.post("/jobs/{job_id}/conversion", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/jobs/{job_id}/conversion",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=ConversionQueuedResponse,
+)
 def submit_conversion(
     job_id: str,
     request_body: SubmitConversionRequest,
@@ -206,7 +236,7 @@ def submit_conversion(
     job: Annotated[Job, Depends(get_job_authorized)],
     service: Annotated[ConversionService, Depends(get_conversion_service)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-) -> JSONResponse:
+) -> ConversionQueuedResponse:
     key = require_idempotency_key("Conversion submission", idempotency_key)
     result = service.submit_conversion(
         job_id=job_id,
@@ -227,45 +257,49 @@ def submit_conversion(
         code_targets=request_body.code_targets,
         configuration_schema_version=request_body.configuration_schema_version,
     )
-    return JSONResponse(result, status_code=status.HTTP_202_ACCEPTED)
+    return ConversionQueuedResponse.model_validate(result)
 
 
-@router.post("/jobs/{job_id}/cancel")
+@router.post("/jobs/{job_id}/cancel", response_model=CancelJobResponse)
 def cancel_job(
     job_id: str,
     job: Annotated[Job, Depends(get_job_authorized)],
     service: Annotated[JobService, Depends(get_job_service)],
-) -> dict[str, Any]:
-    return service.cancel_job(job_id, job)
+) -> CancelJobResponse:
+    return CancelJobResponse.model_validate(service.cancel_job(job_id, job))
 
 
-@router.post("/jobs/{job_id}/retry", status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/jobs/{job_id}/retry",
+    status_code=status.HTTP_202_ACCEPTED,
+    response_model=RetryJobResponse,
+)
 def retry_job(
     job_id: str,
     session_hash: Annotated[str, Depends(get_session_hash)],
     job: Annotated[Job, Depends(get_job_authorized)],
     service: Annotated[JobService, Depends(get_job_service)],
     idempotency_key: Annotated[str | None, Header(alias="Idempotency-Key")] = None,
-) -> JSONResponse:
+) -> RetryJobResponse:
     key = require_idempotency_key("Retry", idempotency_key)
     result = service.retry_job(job_id, job, session_hash, key)
-    return JSONResponse(result, status_code=status.HTTP_202_ACCEPTED)
+    return RetryJobResponse.model_validate(result)
 
 
-@router.get("/jobs/{job_id}/manifest")
+@router.get("/jobs/{job_id}/manifest", response_model=PublicManifestResponse)
 def get_manifest(
     job: Annotated[Job, Depends(get_job_authorized)],
     downloads: Annotated[DownloadService, Depends(get_download_service)],
-) -> dict[str, Any]:
-    return downloads.get_public_manifest(job)
+) -> PublicManifestResponse:
+    return PublicManifestResponse.model_validate(downloads.get_public_manifest(job))
 
 
-@router.post("/jobs/{job_id}/code")
+@router.post("/jobs/{job_id}/code", response_model=CodePreviewResponse)
 def preview_code(
     request_body: CodePreviewRequest,
     job: Annotated[Job, Depends(get_job_authorized)],
     downloads: Annotated[DownloadService, Depends(get_download_service)],
-) -> dict[str, Any]:
+) -> CodePreviewResponse:
     code = downloads.render_code_preview(
         job,
         asset_path=request_body.asset_path,
@@ -273,13 +307,15 @@ def preview_code(
         decorative=request_body.decorative,
         sizes=request_body.sizes,
     )
-    return {"job_id": job.job_id, "code": code}
+    return CodePreviewResponse(job_id=job.job_id, code=code)
 
 
-@router.post("/jobs/{job_id}/downloads")
+@router.post("/jobs/{job_id}/downloads", response_model=DownloadResponse)
 def request_download(
     request_body: DownloadRequest,
     job: Annotated[Job, Depends(get_job_authorized)],
     downloads: Annotated[DownloadService, Depends(get_download_service)],
-) -> dict[str, str]:
-    return downloads.create_signed_download(job, request_body.kind, request_body.asset_id)
+) -> DownloadResponse:
+    return DownloadResponse.model_validate(
+        downloads.create_signed_download(job, request_body.kind, request_body.asset_id)
+    )

@@ -21,7 +21,7 @@ Web Image Optimizer is a Next.js, FastAPI, Celery, Redis, and S3-compatible appl
 
 ## Frontend styling
 
-- Use the Tailwind v4 CSS-first token setup in `apps/web/app/globals.css` for design tokens and reusable component classes.
+- Use the Tailwind v4 CSS-first token setup in `apps/web/app/globals.scss` for design tokens and reusable component classes.
 - Keep brand colors, semantic colors, gradients, shadows, radii, focus rings, typography patterns, and repeated surface/button styles out of JSX.
 - Do not add hardcoded hex/rgb values, arbitrary visual classes, or inline style values for stable design decisions in components.
 - JSX may keep layout-only utilities such as grid, flex, spacing, sizing, and responsive column rules when they are local to the component structure.

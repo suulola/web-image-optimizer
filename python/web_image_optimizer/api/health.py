@@ -1,26 +1,25 @@
 from __future__ import annotations
 
-from typing import Any
-
 import boto3
 import redis
 from botocore.config import Config
 from fastapi import APIRouter, Response, status
 
+from web_image_optimizer.api.schemas import LivenessResponse, ReadinessResponse
 from web_image_optimizer.config import get_settings
 
-router = APIRouter()
+router = APIRouter(tags=["Health"])
 
 
 @router.get("/health/live")
-async def liveness() -> dict[str, str]:
+async def liveness() -> LivenessResponse:
     """Report that the API process and event loop are responsive."""
 
-    return {"status": "ok"}
+    return LivenessResponse(status="ok")
 
 
 @router.get("/health/ready")
-def readiness(response: Response) -> dict[str, Any]:
+def readiness(response: Response) -> ReadinessResponse:
     """Verify the dependencies required by the public API process."""
 
     settings = get_settings()
@@ -52,4 +51,4 @@ def readiness(response: Response) -> dict[str, Any]:
     if not ready:
         response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
-    return {"status": "ready" if ready else "not_ready", "checks": checks}
+    return ReadinessResponse(status="ready" if ready else "not_ready", checks=checks)

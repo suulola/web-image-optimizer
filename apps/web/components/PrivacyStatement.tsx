@@ -1,24 +1,37 @@
 export function PrivacyStatement() {
   return (
-    <section className="privacy-panel p-4 text-sm">
-      <p className="privacy-title">
-        Uploaded and generated files are private, temporary, and automatically
-        deleted.
+    <section className="privacy-pill" aria-label="Privacy and retention">
+      <ShieldIcon />
+      <p>
+        Files are <strong>private and auto-deleted</strong> after 24 hours.{" "}
+        <span>Learn more →</span>
       </p>
-      <p className="mt-1">
-        Completed files are retained for 24 hours by default.
-      </p>
-      <details className="group mt-3">
-        <summary className="privacy-summary cursor-pointer font-semibold">
-          How deletion works
-        </summary>
-        <p className="privacy-copy mt-2 leading-6">
-          Files are stored privately while your image is processed. Download
-          links are issued only when requested, expire quickly, and cleanup
-          removes uploaded sources, generated assets, manifests, and ZIP
-          packages after the retention window.
-        </p>
-      </details>
     </section>
+  );
+}
+
+function ShieldIcon() {
+  return (
+    <svg
+      width="11"
+      height="13"
+      viewBox="0 0 11 13"
+      fill="none"
+      aria-hidden="true"
+    >
+      <path
+        d="M5.5 1 1 3.5v2.8c0 2.8 2 5.4 4.5 5.9 2.5-.5 4.5-3.1 4.5-5.9V3.5L5.5 1z"
+        stroke="currentColor"
+        strokeLinejoin="round"
+        strokeWidth="1.3"
+      />
+      <path
+        d="m3.5 6.5 1.4 1.4 2.6-2.8"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="1.3"
+      />
+    </svg>
   );
 }

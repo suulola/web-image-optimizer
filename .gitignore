@@ -34,3 +34,5 @@ test-results/
 .vscode/
 .DS_Store
 *.swp
+.agents
+skills-lock.json

@@ -5,13 +5,7 @@ import type { DragEvent, RefObject } from "react";
 
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { ProgressBar } from "@/components/ProgressBar";
-
-export type UploadPhase = "idle" | "uploading" | "analyzing";
-
-type UploadError = {
-  message: string;
-  recovery: string;
-};
+import type { UploadError, UploadPhase } from "@/lib/upload-types";
 
 type UploadZoneProps = {
   disabled?: boolean;
@@ -64,10 +58,10 @@ export function UploadZone({
   }
 
   return (
-    <section className="space-y-4" aria-labelledby="upload-heading">
+    <section aria-labelledby="upload-heading">
       <div
         className={[
-          "upload-panel relative overflow-hidden p-5 transition sm:p-7",
+          "upload-card",
           isDragOver ? "upload-panel-active" : "",
           disabled ? "upload-panel-disabled" : "",
         ].join(" ")}
@@ -89,21 +83,7 @@ export function UploadZone({
         }}
         onDrop={handleDrop}
       >
-        <div className="upload-glow upload-glow-accent -top-24 right-6 size-48" />
-        <div className="upload-glow upload-glow-warm -bottom-28 left-10 size-56" />
-
-        <div className="relative grid gap-5">
-          <div>
-            <p className="eyebrow">Image intake</p>
-            <h2 id="upload-heading" className="section-title mt-2">
-              {isDragOver
-                ? "Drop the image to upload"
-                : "Drop one image here, or choose a file"}
-            </h2>
-            <p className="muted-copy mt-2">Supports JPEG, PNG, or WebP</p>
-            <p className="subtle-copy mt-1 text-sm">{limitsText}</p>
-          </div>
-
+        <div className="upload-dropzone">
           <input
             ref={inputRef}
             id={inputId}
@@ -120,71 +100,127 @@ export function UploadZone({
             }}
           />
 
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button
-              ref={chooseButtonRef}
-              type="button"
-              className={[
-                "button-primary px-5 py-3 text-sm",
-                disabled || isBusy ? "button-primary-disabled" : "",
-              ].join(" ")}
-              disabled={disabled || isBusy}
-              aria-controls={inputId}
-              onClick={() => inputRef.current?.click()}
-            >
-              Choose image
-            </button>
+          <div className="upload-icon" aria-hidden="true">
+            <UploadCloudIcon />
+          </div>
+
+          <div className="upload-copy">
+            <h2 id="upload-heading" className="upload-title">
+              {isDragOver ? "Drop the image to upload" : "Drop one image here"}
+            </h2>
+            <p className="upload-subtitle">
+              or{" "}
+              <button
+                ref={chooseButtonRef}
+                type="button"
+                className="upload-browse"
+                disabled={disabled || isBusy}
+                aria-controls={inputId}
+                onClick={() => inputRef.current?.click()}
+              >
+                browse your files
+              </button>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className={[
+              "button-primary px-9 py-3.5 text-sm",
+              disabled || isBusy ? "button-primary-disabled" : "",
+            ].join(" ")}
+            disabled={disabled || isBusy}
+            aria-controls={inputId}
+            onClick={() => inputRef.current?.click()}
+          >
+            Choose image
+          </button>
+
+          <div className="upload-state-area">
             {serviceMessage ? (
               <p className="muted-copy text-sm">{serviceMessage}</p>
             ) : null}
-          </div>
 
-          {fileName ? (
-            <div className="file-chip p-4 text-sm">
-              <p className="file-chip-title">{fileName}</p>
-              {fileSize ? <p>{fileSize}</p> : null}
-            </div>
-          ) : null}
+            {fileName ? (
+              <div className="file-chip px-4 py-3 text-sm">
+                <p className="file-chip-title">{fileName}</p>
+                {fileSize ? <p>{fileSize}</p> : null}
+              </div>
+            ) : null}
 
-          {phase === "uploading" ? (
-            <div className="space-y-3">
-              <ProgressBar
-                label={
-                  progress === null
-                    ? "Uploading image..."
-                    : `Uploading ${progress}%`
-                }
-                percent={progress}
+            {phase === "uploading" ? (
+              <div className="space-y-3">
+                <ProgressBar
+                  label={
+                    progress === null
+                      ? "Uploading image..."
+                      : `Uploading ${progress}%`
+                  }
+                  percent={progress}
+                />
+                <button
+                  type="button"
+                  className="button-secondary px-4 py-2 text-sm"
+                  onClick={onCancel}
+                >
+                  Cancel upload
+                </button>
+              </div>
+            ) : null}
+
+            {phase === "analyzing" ? (
+              <div className="analysis-panel p-4 text-left">
+                <p className="analysis-title">Checking image...</p>
+                <p className="analysis-copy mt-1 text-sm">
+                  We are reading the image dimensions, format, transparency, and
+                  best responsive defaults.
+                </p>
+              </div>
+            ) : null}
+
+            {error ? (
+              <ErrorMessage
+                ref={errorRef}
+                message={error.message}
+                recovery={error.recovery}
               />
-              <button
-                type="button"
-                className="button-secondary px-4 py-2 text-sm"
-                onClick={onCancel}
-              >
-                Cancel upload
-              </button>
-            </div>
-          ) : null}
+            ) : null}
+          </div>
+        </div>
 
-          {phase === "analyzing" ? (
-            <div className="analysis-panel p-4">
-              <p className="analysis-title">Checking image...</p>
-              <p className="analysis-copy mt-1 text-sm">
-                We are reading the image dimensions, format, transparency, and
-                best responsive defaults.
-              </p>
-            </div>
-          ) : null}
-
-          {error ? (
-            <ErrorMessage
-              ref={errorRef}
-              message={error.message}
-              recovery={error.recovery}
-            />
-          ) : null}
+        <div className="upload-meta">
+          <div className="upload-accepts">
+            <span className="upload-accepts-label">Accepts</span>
+            {["JPEG", "PNG", "WebP"].map((format) => (
+              <span key={format} className="upload-accepts-pill">
+                {format}
+              </span>
+            ))}
+          </div>
+          <span className="upload-limits">{limitsText}</span>
         </div>
       </div>
     </section>
+  );
+}
+
+function UploadCloudIcon() {
+  return (
+    <svg width="28" height="25" viewBox="0 0 28 25" fill="none">
+      <path
+        d="M14 19V10M14 10l-5 5M14 10l5 5"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+      />
+      <path
+        d="M24 20a8 8 0 10-13.3-7.2A5 5 0 103.5 21"
+        stroke="currentColor"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth="2"
+      />
+    </svg>
   );
 }

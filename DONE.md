@@ -149,8 +149,58 @@ This file records what has been completed after each implementation iteration. K
 
 ## 2026-06-26 — Prompt 10 Follow-up: Design Token Refactor
 
-- Moved frontend visual constants into Tailwind v4 CSS-first `@theme` tokens and reusable component classes in `apps/web/app/globals.css`.
+- Moved frontend visual constants into Tailwind v4 CSS-first `@theme` tokens and reusable component classes in `apps/web/app/globals.scss`.
 - Replaced hardcoded brand colors, shadows, gradients, radii, focus rings, and repeated surface styles in the landing page, shell, upload, progress, error, and privacy components.
 - Kept one-off layout structure in JSX while centralizing reusable design decisions in the stylesheet.
 - Added the frontend styling convention to `AGENTS.md` and `CLAUDE.md` so future agents avoid inline and hardcoded visual styling.
 - Verified the refactor: frontend Prettier check passes, ESLint passes, and Next production build passes.
+
+## 2026-06-26 — API Docs Versioning and Swagger Cleanup
+
+- Moved FastAPI Swagger UI and OpenAPI JSON to versioned paths: `/api/v1/docs`, `/api/v1/redoc`, and `/api/v1/openapi.json`.
+- Kept infrastructure health endpoints unversioned at `/health/live` and `/health/ready`.
+- Added explicit OpenAPI route tags for Health, Session, Configuration, Jobs, and Statistics so Swagger no longer groups endpoints under `default`.
+- Added a regression test that verifies versioned docs paths and OpenAPI tag grouping.
+- Verified the cleanup: API docs test passes, upload API test slice passes, and Ruff check passes.
+
+## 2026-06-26 — Frontend Upload Structure and Polling Cleanup
+
+- Split landing upload orchestration out of `apps/web/app/page.tsx` into `apps/web/hooks/useUploadIntake.ts`.
+- Moved upload validation, upload error mapping, shared upload types, and number/byte formatting into focused `apps/web/lib` modules.
+- Reduced the landing page component to layout/composition while preserving the Prompt 10 upload flow.
+- Made analysis polling abort-aware so polling stops on unmount or upload cancellation and avoids stale aborts resetting newer upload state.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, and Next production build passes.
+
+## 2026-06-26 — API Response Model Cleanup
+
+- Added explicit Pydantic response models for health, session, config, stats, job creation, upload, job status, conversion submission, cancellation, retry, manifest, code preview, and signed downloads.
+- Updated FastAPI route decorators and return annotations so OpenAPI references named response schemas instead of generic object schemas.
+- Tightened job route handler return types so routes return concrete response models instead of `dict[str, Any]` service dictionaries.
+- Preserved existing response payload shapes by excluding `None` fields from state-dependent job status responses.
+- Extended the API docs regression test to assert versioned docs, route tags, and named response schema references for key endpoints.
+- Verified the cleanup: Ruff check passes, mypy passes, and the full pytest suite passes with expected host-libvips skips.
+
+## 2026-06-26 — Claude Design Landing Implementation
+
+- Implemented the supplied `Web Image Optimizer.dc.html` direction for the landing/upload screen.
+- Replaced the previous shell header with a floating island navigation that includes app identity, docs/how-it-works links, and the processed-image counter.
+- Reworked the hero into an editorial layout with DM Serif Display and Manrope typography, output format pills, compact privacy messaging, redesigned upload card, workflow stepper, and simplified footer.
+- Preserved the existing upload intake behavior, validation, progress, cancellation, analysis polling, accessibility live region, and backend API integration.
+- Kept visual styling in SCSS stylesheet classes and theme tokens instead of inline JSX styles or Tailwind arbitrary-value classes.
+- Verified the implementation: frontend Prettier check passes, ESLint passes, Next production build passes, and a local render smoke check on port 3001 confirms the new landing elements render.
+
+## 2026-06-26 — Frontend Stylesheet SCSS Migration
+
+- Renamed the frontend global stylesheet from `apps/web/app/globals.css` to `apps/web/app/globals.scss`.
+- Updated the Next root layout to import the SCSS file and switched the Tailwind entrypoint to SCSS-native `@use "tailwindcss"`.
+- Added `sass` as a direct web workspace development dependency.
+- Updated `AGENTS.md` and `CLAUDE.md` styling guidance to reference `globals.scss`.
+- Verified the migration: frontend Prettier check passes, ESLint passes, Next production build passes, and no stale `globals.css` references remain.
+
+## 2026-06-26 — SCSS-Native Stylesheet Cleanup
+
+- Refactored `apps/web/app/globals.scss` from plain CSS-in-SCSS into SCSS-native structure.
+- Added shared SCSS variables, breakpoint mixins, reusable shape/stack mixins, and an output-pill map that generates the format variant classes.
+- Nested component selectors by UI block for navigation, output pills, privacy, upload, file state, errors, buttons, workflow, and progress styles.
+- Removed duplicated `error-badge` color declaration while preserving the rendered design intent.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, and Next production build passes.
