@@ -70,13 +70,41 @@ export type UploadSourceResponse = {
   state: "analyzing";
 };
 
+export type OutputFormat = "avif" | "webp" | "jpeg" | "png";
+
+export type ImageRole = "hero_lcp" | "above_fold" | "below_fold" | "logo_icon";
+
+export type SourceAnalysis = {
+  display_filename?: string;
+  source_format?: string;
+  source_width?: number;
+  source_height?: number;
+  aspect_ratio?: number;
+  has_alpha?: boolean;
+  meaningful_transparency?: boolean;
+  size_bytes?: number;
+};
+
+export type SourceRecommendations = {
+  formats?: OutputFormat[];
+  widths?: number[];
+  quality?: Partial<Record<Exclude<OutputFormat, "png">, number>>;
+  classification?: "likely_photograph" | "likely_graphic" | "unknown" | string;
+  messages?: Array<{
+    code?: string;
+    severity?: string;
+    message?: string;
+    title?: string;
+  }>;
+};
+
 export type JobStatus =
   | {
       job_id: string;
       state: "ready_for_configuration";
       ui_stage: "configure";
-      source: Record<string, unknown>;
-      recommendations: Record<string, unknown>;
+      source: SourceAnalysis;
+      recommendations: SourceRecommendations;
       preview: { href: string };
     }
   | {
@@ -105,6 +133,28 @@ export type JobStatus =
       message?: string;
     };
 
+export type SubmitConversionInput = {
+  configuration_schema_version: number;
+  formats: OutputFormat[];
+  widths: number[];
+  quality: Partial<Record<Exclude<OutputFormat, "png">, number>>;
+  jpeg_background: string | null;
+  confirmed_upscaled_widths: number[];
+  image_role: ImageRole;
+  sizes: string;
+  asset_path: string;
+  alt_text: string;
+  decorative: boolean;
+  include_preload: boolean;
+  code_targets: string[];
+};
+
+export type SubmitConversionResponse = {
+  job_id: string;
+  state: "queued";
+  variant_count: number;
+};
+
 type RequestOptions = RequestInit & {
   idempotencyKey?: string;
 };
@@ -113,12 +163,16 @@ export async function createSession(): Promise<{ session_expires_at: string }> {
   return apiFetch("/session", { method: "POST" });
 }
 
-export async function getConfig(): Promise<AppConfig> {
-  return apiFetch("/config");
+export async function getConfig(
+  options: { signal?: AbortSignal } = {},
+): Promise<AppConfig> {
+  return apiFetch("/config", { signal: options.signal });
 }
 
-export async function getImageCount(): Promise<ImageCount> {
-  return apiFetch("/stats/images-processed");
+export async function getImageCount(
+  options: { signal?: AbortSignal } = {},
+): Promise<ImageCount> {
+  return apiFetch("/stats/images-processed", { signal: options.signal });
 }
 
 export async function createJob(
@@ -216,6 +270,18 @@ export async function getJobStatus(
 ): Promise<JobStatus> {
   return apiFetch(`/jobs/${encodeURIComponent(jobId)}`, {
     signal: options.signal,
+  });
+}
+
+export async function submitConversion(
+  jobId: string,
+  data: SubmitConversionInput,
+): Promise<SubmitConversionResponse> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/conversion`, {
+    method: "POST",
+    idempotencyKey: crypto.randomUUID(),
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
   });
 }
 

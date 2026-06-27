@@ -204,3 +204,33 @@ This file records what has been completed after each implementation iteration. K
 - Nested component selectors by UI block for navigation, output pills, privacy, upload, file state, errors, buttons, workflow, and progress styles.
 - Removed duplicated `error-badge` color declaration while preserving the rendered design intent.
 - Verified the cleanup: frontend Prettier check passes, ESLint passes, and Next production build passes.
+
+## 2026-06-26 — Prompt 11: Frontend Configure Page
+
+- Added the `/jobs/[jobId]/configure` route and a client Configure screen with six progressive sections: output formats, responsive sizes, quality, image role, code preferences, and review/convert.
+- Added typed frontend conversion API support and configure-state helpers for defaults, validation, autosave, restoration, section summaries, and conversion payload construction.
+- Preselects source recommendations, restores compatible local settings, revalidates restored values, and avoids storing image bytes, signed URLs, credentials, or EXIF values.
+- Implemented format warnings, transparent-source JPEG background confirmation, responsive width limits, variant-count validation, custom width entry, upscaling confirmation dialog, quality presets/advanced values, loading-role behavior previews, code preferences, grouped warnings, and focused error summary behavior.
+- Added SCSS-native configure-page styles in `globals.scss` while keeping visual decisions out of JSX.
+- Included safe `display_filename` and `size_bytes` in ready job status responses so the Configure sidebar can show required source metadata.
+- Verified Prompt 11: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`9 passed`), Ruff check passes for touched backend files, `git diff --check` passes, and no unsupported hardcoded TSX styling was introduced.
+
+## 2026-06-26 — Prompt 11 Follow-up: React Query and Configure Refactor
+
+- Added TanStack React Query and a root `QueryClientProvider` for frontend server state.
+- Moved Configure API loading and conversion submission into `useConfigureJob`.
+- Moved Configure draft state, autosave, progressive section state, width handling, sizes recalculation, and validation orchestration into `useConfigureForm`.
+- Split the former monolithic `ConfigurePage` into focused configure components for the source summary, live summary, section shell, format, width, quality, role, code preferences, review, and upscaling dialog.
+- Fixed the upscaling dialog so native dialog close/Escape synchronizes React state.
+- Fixed width removal so stale confirmed-upscaled markers are removed from local state.
+- Fixed server validation field routing so `formats` errors return to the formats section instead of widths.
+- Added `sizesEdited` tracking so default `sizes` updates when widths or role change, while preserving manually edited `sizes`.
+- Rechecked frontend source sizes; no page/component remains in the previous 1,000+ line range.
+- Verified the refactor: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`9 passed`), Ruff check passes for touched backend files, `git diff --check` passes, and no unsupported hardcoded TSX styling was introduced.
+
+## 2026-06-26 — Frontend API State React Query Alignment
+
+- Migrated Landing/Upload config loading, processed-image counter loading, job creation, and analysis status polling to React Query queries/mutations.
+- Kept the centralized API client as the transport layer; React Query now owns frontend server-state orchestration while `fetch` remains encapsulated in `apps/web/lib/api.ts`.
+- Kept `XMLHttpRequest` for source upload transport because the upload UI requires progress events.
+- Verified the alignment: frontend Prettier check passes, ESLint passes, Next production build passes, and source scan shows frontend API calls are routed through React Query hooks except the explicit upload-progress transport.

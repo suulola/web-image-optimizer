@@ -1,16 +1,15 @@
 "use client";
 
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import {
   createJob,
-  createSession,
   getConfig,
   getImageCount,
   getJobStatus,
   uploadSource,
-  type AppConfig,
 } from "@/lib/api";
 import { formatBytes, formatNumber } from "@/lib/format";
 import {
@@ -29,12 +28,10 @@ const ANALYSIS_POLL_INTERVAL_MS = 1000;
 
 export function useUploadIntake() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const activeControllerRef = useRef<AbortController | null>(null);
   const isMountedRef = useRef(true);
   const errorRef = useRef<HTMLDivElement | null>(null);
-  const [config, setConfig] = useState<AppConfig | null>(null);
-  const [configError, setConfigError] = useState(false);
-  const [counter, setCounter] = useState<number | null>(null);
   const [selected, setSelected] = useState<SelectedFile | null>(null);
   const [phase, setPhase] = useState<UploadPhase>("idle");
   const [progress, setProgress] = useState<number | null>(null);
@@ -43,46 +40,27 @@ export function useUploadIntake() {
   const [resetFocusKey, setResetFocusKey] = useState(0);
   const [liveMessage, setLiveMessage] = useState("");
 
-  const loadConfig = useCallback(async () => {
-    try {
-      await createSession();
-      const loadedConfig = await getConfig();
-      if (isMountedRef.current) {
-        setConfig(loadedConfig);
-        setConfigError(false);
-      }
-    } catch {
-      if (isMountedRef.current) {
-        setConfigError(true);
-      }
-    }
-  }, []);
-
-  const loadCounter = useCallback(async () => {
-    try {
-      const stats = await getImageCount();
-      if (isMountedRef.current) {
-        setCounter(stats.count);
-      }
-    } catch {
-      if (isMountedRef.current) {
-        setCounter(null);
-      }
-    }
-  }, []);
+  const configQuery = useQuery({
+    queryKey: ["config"],
+    queryFn: ({ signal }) => getConfig({ signal }),
+  });
+  const counterQuery = useQuery({
+    queryKey: ["stats", "images-processed"],
+    queryFn: ({ signal }) => getImageCount({ signal }),
+  });
+  const createJobMutation = useMutation({ mutationFn: createJob });
+  const config = configQuery.data ?? null;
+  const configError = configQuery.isError;
+  const counter = counterQuery.data?.count ?? null;
 
   useEffect(() => {
     isMountedRef.current = true;
-    const startupTimer = window.setTimeout(() => {
-      void Promise.all([loadConfig(), loadCounter()]);
-    }, 0);
 
     return () => {
-      window.clearTimeout(startupTimer);
       isMountedRef.current = false;
       activeControllerRef.current?.abort();
     };
-  }, [loadConfig, loadCounter]);
+  }, []);
 
   useEffect(() => {
     if (error) {
@@ -100,8 +78,7 @@ export function useUploadIntake() {
   }, [config]);
 
   async function retryConfig() {
-    setConfigError(false);
-    await loadConfig();
+    await configQuery.refetch();
   }
 
   async function handleFiles(files: FileList) {
@@ -136,7 +113,7 @@ export function useUploadIntake() {
     setLiveMessage("Uploading image...");
 
     try {
-      const job = await createJob({
+      const job = await createJobMutation.mutateAsync({
         display_filename: file.name,
         declared_size_bytes: file.size,
         declared_media_type: file.type || "application/octet-stream",
@@ -183,7 +160,10 @@ export function useUploadIntake() {
   async function pollUntilAnalyzed(jobId: string, signal: AbortSignal) {
     while (!signal.aborted) {
       await wait(ANALYSIS_POLL_INTERVAL_MS, signal);
-      const status = await getJobStatus(jobId, { signal });
+      const status = await queryClient.fetchQuery({
+        queryKey: ["job-status", jobId],
+        queryFn: () => getJobStatus(jobId, { signal }),
+      });
       throwIfAborted(signal);
 
       if (status.state === "ready_for_configuration") {

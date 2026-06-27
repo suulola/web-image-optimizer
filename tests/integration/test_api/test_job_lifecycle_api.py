@@ -111,6 +111,8 @@ def test_ready_status_and_preview_stream(
     body = status_response.json()
     assert body["state"] == "ready_for_configuration"
     assert body["ui_stage"] == "configure"
+    assert body["source"]["display_filename"] == "source.jpg"
+    assert body["source"]["size_bytes"] == 100
     assert body["source"]["source_width"] == 800
     assert body["preview"]["href"] == f"/api/v1/jobs/{created['job_id']}/preview"
     assert "source_sha256" not in body

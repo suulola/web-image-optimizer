@@ -3,6 +3,7 @@ import { DM_Serif_Display, Manrope } from "next/font/google";
 import type { ReactNode } from "react";
 
 import "./globals.scss";
+import { Providers } from "./providers";
 
 const manrope = Manrope({
   subsets: ["latin"],
@@ -29,7 +30,7 @@ export default function RootLayout({
     <html lang="en" className={`${manrope.variable} ${dmSerif.variable}`}>
       <body>
         <div className="app-shell">
-          {children}
+          <Providers>{children}</Providers>
 
           <footer className="shell-footer">
             <p>Supports JPEG, PNG, WebP → AVIF, WebP, JPEG, PNG.</p>

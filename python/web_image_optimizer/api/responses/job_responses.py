@@ -38,9 +38,12 @@ def build_status_response(job_id: str, job: Job) -> dict[str, Any]:
     }
 
     if state == JobState.READY_FOR_CONFIGURATION:
+        source = loads_json(job.get("analysis_json"))
+        source["display_filename"] = job.get("source_display_filename") or "image"
+        source["size_bytes"] = int(job.get("source_size_bytes") or job.get("declared_size") or 0)
         body.update(
             {
-                "source": loads_json(job.get("analysis_json")),
+                "source": source,
                 "recommendations": loads_json(job.get("recommendations_json")),
                 "preview": {"href": f"/api/v1/jobs/{job_id}/preview"},
             }
