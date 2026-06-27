@@ -258,3 +258,13 @@ This file records what has been completed after each implementation iteration. K
 - Added a frontend `useJobStatusStream` hook that performs one initial React Query status fetch, subscribes with `EventSource`, updates the React Query cache from `status` events, and falls back to 1.5-second polling only when EventSource is unavailable.
 - Added low-frequency SSE heartbeat/refresh behavior so missed best-effort Pub/Sub events self-heal without reverting to high-frequency polling.
 - Verified the update: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle/storage integration test slices pass (`19 passed`), and Ruff check passes for touched backend files.
+
+## 2026-06-26 — Prompt 13: Frontend Results Page
+
+- Added the `/jobs/[jobId]/results` route and a structured Results screen for completed jobs.
+- Added typed frontend support for public manifest retrieval, code preview rendering, and signed asset/package downloads.
+- Added completion header, exact expiration messaging, output metrics, persistent warnings, grouped generated-asset table/cards, per-row download actions, and package download action.
+- Added server-rendered implementation-code tabs for HTML, React, Next.js, and Tailwind with editable asset path, alt text/decorative state, and `sizes` values that debounce through the canonical code endpoint.
+- Added accessible tablist keyboard behavior, selectable scrollable code blocks, copy-to-clipboard feedback with live-region announcement, and manual-copy fallback messaging.
+- Added results helper logic for precise byte display, per-asset savings labels, smallest-at-width detection, warning derivation, localized dates, and code tab mapping.
+- Verified Prompt 13: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`10 passed`), Git whitespace checks pass, and no unsupported hardcoded TSX styling was introduced.

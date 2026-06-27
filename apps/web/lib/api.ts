@@ -186,6 +186,82 @@ export type CancelJobResponse = {
   cancellation_requested: boolean;
 };
 
+export type ManifestSource = {
+  display_filename: string;
+  format: string;
+  size_bytes: number;
+  width: number;
+  height: number;
+  transparency: string;
+  classification: string;
+};
+
+export type ManifestConfiguration = {
+  formats: OutputFormat[];
+  widths: number[];
+  quality: Record<string, number | string>;
+  image_role: ImageRole | string;
+  sizes: string;
+  fallback_format: OutputFormat;
+  asset_path: string;
+  alt_text: string;
+  decorative: boolean;
+  preload: boolean;
+  code_targets: string[];
+};
+
+export type ManifestAsset = {
+  asset_id: string;
+  filename: string;
+  format: OutputFormat;
+  mime_type: string;
+  width: number;
+  height: number;
+  size_bytes: number;
+  quality: number | string | null;
+  transparency: string;
+  upscaled: boolean;
+};
+
+export type ManifestPackage = {
+  filename: string;
+  size_bytes: number;
+  entries: string[];
+};
+
+export type PublicManifest = {
+  manifest_version: number;
+  job_id: string;
+  rule_version: string;
+  template_version: string;
+  source: ManifestSource;
+  configuration: ManifestConfiguration;
+  assets: ManifestAsset[];
+  default_asset_id: string;
+  warnings: Array<Record<string, unknown>>;
+  package: ManifestPackage | null;
+  completed_at: string | null;
+  expires_at: string | null;
+};
+
+export type CodePreviewInput = {
+  asset_path: string;
+  alt_text: string;
+  decorative: boolean;
+  sizes: string;
+};
+
+export type CodePreviewResponse = {
+  job_id: string;
+  code: Record<string, string>;
+};
+
+export type DownloadResponse = {
+  url: string;
+  filename: string;
+  expires_at: string;
+};
+
 type RequestOptions = RequestInit & {
   idempotencyKey?: string;
 };
@@ -323,6 +399,41 @@ export async function submitConversion(
 export async function cancelJob(jobId: string): Promise<CancelJobResponse> {
   return apiFetch(`/jobs/${encodeURIComponent(jobId)}/cancel`, {
     method: "POST",
+  });
+}
+
+export async function getManifest(
+  jobId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<PublicManifest> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/manifest`, {
+    signal: options.signal,
+  });
+}
+
+export async function renderCodePreview(
+  jobId: string,
+  data: CodePreviewInput,
+  options: { signal?: AbortSignal } = {},
+): Promise<CodePreviewResponse> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/code`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+    signal: options.signal,
+  });
+}
+
+export async function requestDownload(
+  jobId: string,
+  request:
+    | { kind: "package"; asset_id?: never }
+    | { kind: "asset"; asset_id: string },
+): Promise<DownloadResponse> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/downloads`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(request),
   });
 }
 
