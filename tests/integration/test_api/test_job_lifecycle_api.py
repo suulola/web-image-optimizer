@@ -153,6 +153,19 @@ def test_submit_conversion_is_idempotent_and_queues_conversion(
     assert conflict.status_code == 409
     assert api_client.conversion_queue == [created["job_id"]]  # type: ignore[attr-defined]
 
+    status_response = api_client.get(f"/api/v1/jobs/{created['job_id']}")
+    assert status_response.status_code == 200
+    status_body = status_response.json()
+    assert status_body["state"] == "queued"
+    assert status_body["ui_stage"] == "process"
+    assert status_body["source"]["display_filename"] == "source.jpg"
+    assert status_body["preview"]["href"] == f"/api/v1/jobs/{created['job_id']}/preview"
+    assert status_body["configuration"] == {
+        "formats": ["avif", "webp", "jpeg"],
+        "widths": [400, 800],
+        "variant_count": 6,
+    }
+
     job = JobRepository(redis_client).get_job(created["job_id"])
     assert job is not None
     assert job.state == JobState.QUEUED

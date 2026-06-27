@@ -117,6 +117,7 @@ class JobStatusResponse(BaseModel):
     polling: PollingResponse
     source: dict[str, Any] | None = None
     recommendations: dict[str, Any] | None = None
+    configuration: dict[str, Any] | None = None
     preview: PreviewLinkResponse | None = None
     progress: ProgressResponse | None = None
     can_cancel: bool | None = None

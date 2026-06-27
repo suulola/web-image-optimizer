@@ -234,3 +234,18 @@ This file records what has been completed after each implementation iteration. K
 - Kept the centralized API client as the transport layer; React Query now owns frontend server-state orchestration while `fetch` remains encapsulated in `apps/web/lib/api.ts`.
 - Kept `XMLHttpRequest` for source upload transport because the upload UI requires progress events.
 - Verified the alignment: frontend Prettier check passes, ESLint passes, Next production build passes, and source scan shows frontend API calls are routed through React Query hooks except the explicit upload-progress transport.
+
+## 2026-06-26 — Prompt 12: Frontend Processing Page
+
+- Added the `/jobs/[jobId]/processing` route with a client Processing screen for queued, processing, and packaging states.
+- Added React Query job polling with 1.5-second active-state polling, bounded jittered retry backoff for temporary failures, terminal-state stop behavior, and lost-access navigation.
+- Added factual stage labels, determinate progress only when backend work units exist, indeterminate stage progress otherwise, source preview, safe filename, requested formats, widths, total asset count, and server-continuation reassurance.
+- Added cancellation behavior for queued and processing states, including a native confirmation dialog for active processing and disabled cancellation messaging during packaging.
+- Extended process-state status responses with safe source metadata, preview link, and sanitized conversion summary so browser refresh can restore the Processing screen without local state.
+- Verified Prompt 12: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`9 passed`), and Ruff check passes for touched backend files.
+
+## 2026-06-26 — Prompt 12 Cleanup: Processing Helpers
+
+- Moved processing stage constants, process-state type guard, progress/stage labels, preview URL formatting, output summary formatting, dimensions formatting, and cancellation error mapping into `apps/web/lib/processing.ts`.
+- Kept `ProcessingPage` focused on rendering, routing side effects, mutation calls, and dialog state.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.

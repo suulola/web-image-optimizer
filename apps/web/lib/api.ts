@@ -103,6 +103,7 @@ export type JobStatus =
       job_id: string;
       state: "ready_for_configuration";
       ui_stage: "configure";
+      polling?: PollingIntervals;
       source: SourceAnalysis;
       recommendations: SourceRecommendations;
       preview: { href: string };
@@ -111,17 +112,26 @@ export type JobStatus =
       job_id: string;
       state: "analyzing" | "queued" | "processing" | "packaging";
       ui_stage: "upload" | "process";
+      polling?: PollingIntervals;
+      source?: SourceAnalysis;
+      configuration?: ConversionSummary;
+      preview?: { href: string };
       progress?: {
         completed_units: number | null;
         total_units: number | null;
         percent: number | null;
       };
       can_cancel?: boolean;
+      retrying?: {
+        active: boolean;
+        message: string | null;
+      };
     }
   | {
       job_id: string;
       state: "failed";
       ui_stage: "error";
+      polling?: PollingIntervals;
       failure_category?: string;
       failure_retryable?: boolean;
       message?: string;
@@ -130,8 +140,23 @@ export type JobStatus =
       job_id: string;
       state: "cancelled" | "expired" | "completed";
       ui_stage: "error" | "download";
+      polling?: PollingIntervals;
       message?: string;
     };
+
+export type PollingIntervals = {
+  analyzing?: number;
+  queued?: number;
+  processing?: number;
+  packaging?: number;
+  network_failure_max_backoff?: number;
+};
+
+export type ConversionSummary = {
+  formats?: OutputFormat[];
+  widths?: number[];
+  variant_count?: number;
+};
 
 export type SubmitConversionInput = {
   configuration_schema_version: number;
@@ -153,6 +178,12 @@ export type SubmitConversionResponse = {
   job_id: string;
   state: "queued";
   variant_count: number;
+};
+
+export type CancelJobResponse = {
+  job_id: string;
+  state: string;
+  cancellation_requested: boolean;
 };
 
 type RequestOptions = RequestInit & {
@@ -282,6 +313,12 @@ export async function submitConversion(
     idempotencyKey: crypto.randomUUID(),
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(data),
+  });
+}
+
+export async function cancelJob(jobId: string): Promise<CancelJobResponse> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/cancel`, {
+    method: "POST",
   });
 }
 

@@ -38,9 +38,7 @@ def build_status_response(job_id: str, job: Job) -> dict[str, Any]:
     }
 
     if state == JobState.READY_FOR_CONFIGURATION:
-        source = loads_json(job.get("analysis_json"))
-        source["display_filename"] = job.get("source_display_filename") or "image"
-        source["size_bytes"] = int(job.get("source_size_bytes") or job.get("declared_size") or 0)
+        source = build_source_summary(job)
         body.update(
             {
                 "source": source,
@@ -51,6 +49,9 @@ def build_status_response(job_id: str, job: Job) -> dict[str, Any]:
     elif state in {JobState.ANALYZING, JobState.QUEUED, JobState.PROCESSING, JobState.PACKAGING}:
         body.update(
             {
+                "source": build_source_summary(job),
+                "configuration": build_configuration_summary(job),
+                "preview": {"href": f"/api/v1/jobs/{job_id}/preview"},
                 "progress": build_progress(job),
                 "can_cancel": state in {JobState.QUEUED, JobState.PROCESSING},
                 "retrying": {"active": False, "message": None},
@@ -85,6 +86,28 @@ def build_status_response(job_id: str, job: Job) -> dict[str, Any]:
         body["message"] = "These files have expired and were automatically deleted."
 
     return body
+
+
+def build_source_summary(job: Job) -> dict[str, Any]:
+    source = loads_json(job.get("analysis_json"))
+    source["display_filename"] = job.get("source_display_filename") or "image"
+    source["size_bytes"] = int(job.get("source_size_bytes") or job.get("declared_size") or 0)
+    return source
+
+
+def build_configuration_summary(job: Job) -> dict[str, Any]:
+    configuration = loads_json(job.get("validated_configuration_json"))
+    formats = configuration.get("formats")
+    widths = configuration.get("widths")
+    if not isinstance(formats, list):
+        formats = []
+    if not isinstance(widths, list):
+        widths = []
+    return {
+        "formats": formats,
+        "widths": widths,
+        "variant_count": len(formats) * len(widths),
+    }
 
 
 def sanitize_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
