@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 import type { SourceAnalysis, SourceRecommendations } from "@/lib/api";
 import {
   classificationLabel,
@@ -20,11 +22,22 @@ export function SourceSummary({
   values: ConfigureValues;
   onChooseDifferent: () => void;
 }) {
+  const [previewFailed, setPreviewFailed] = useState(false);
   return (
     <section className="source-panel">
       <div className="source-preview-frame">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={previewHref} alt="" />
+        {previewFailed ? (
+          <span className="source-preview-placeholder">
+            Preview unavailable
+          </span>
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={previewHref}
+            alt=""
+            onError={() => setPreviewFailed(true)}
+          />
+        )}
       </div>
       <div className="source-panel-body">
         <h2>{source.display_filename || "Uploaded image"}</h2>

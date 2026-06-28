@@ -3,6 +3,7 @@ import type { ImageRole } from "@/lib/api";
 import { ROLE_OPTIONS, type ConfigureValues } from "@/lib/configure";
 
 type RoleSectionProps = {
+  continueLabel: string;
   values: ConfigureValues;
   onContinue: () => void;
   onRoleChange: (role: ImageRole) => void;
@@ -12,6 +13,7 @@ type RoleSectionProps = {
 };
 
 export function RoleSection({
+  continueLabel,
   values,
   onContinue,
   onRoleChange,
@@ -52,7 +54,7 @@ export function RoleSection({
           <span>Include optional preload guidance</span>
         </label>
       ) : null}
-      <SectionContinue onClick={onContinue} />
+      <SectionContinue label={continueLabel} onClick={onContinue} />
     </>
   );
 }

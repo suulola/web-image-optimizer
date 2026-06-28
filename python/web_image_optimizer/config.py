@@ -18,6 +18,10 @@ class Settings(BaseSettings):
         default="http://localhost:9000",
         validation_alias=AliasChoices("S3_ENDPOINT", "S3_ENDPOINT_URL"),
     )
+    s3_public_endpoint_url: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("S3_PUBLIC_ENDPOINT", "S3_PUBLIC_ENDPOINT_URL"),
+    )
     s3_region: str = "us-east-1"
     s3_bucket: str = "web-image-optimizer"
     s3_access_key_id: str = Field(

@@ -4,7 +4,7 @@ export function PrivacyStatement() {
       <ShieldIcon />
       <p>
         Files are <strong>private and auto-deleted</strong> after 24 hours.{" "}
-        <span>Learn more →</span>
+        <a href="#privacy-details">Learn more →</a>
       </p>
     </section>
   );

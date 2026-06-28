@@ -8,6 +8,7 @@ import {
 } from "@/lib/configure";
 
 type QualitySectionProps = {
+  continueLabel: string;
   values: ConfigureValues;
   onContinue: () => void;
   onPresetChange: (preset: QualityPreset) => void;
@@ -17,6 +18,7 @@ type QualitySectionProps = {
 };
 
 export function QualitySection({
+  continueLabel,
   values,
   onContinue,
   onPresetChange,
@@ -80,7 +82,7 @@ export function QualitySection({
         including EXIF metadata, will be removed. Orientation is applied first.
       </p>
 
-      <SectionContinue onClick={onContinue} />
+      <SectionContinue label={continueLabel} onClick={onContinue} />
     </>
   );
 }

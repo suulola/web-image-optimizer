@@ -12,6 +12,7 @@ import {
 } from "@/lib/configure";
 
 type FormatSectionProps = {
+  continueLabel: string;
   recommendations: SourceRecommendations;
   source: SourceAnalysis;
   values: ConfigureValues;
@@ -23,6 +24,7 @@ type FormatSectionProps = {
 };
 
 export function FormatSection({
+  continueLabel,
   recommendations,
   source,
   values,
@@ -116,7 +118,7 @@ export function FormatSection({
         </div>
       ) : null}
 
-      <SectionContinue onClick={onContinue} />
+      <SectionContinue label={continueLabel} onClick={onContinue} />
     </>
   );
 }

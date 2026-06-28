@@ -186,6 +186,11 @@ export type CancelJobResponse = {
   cancellation_requested: boolean;
 };
 
+export type RetryJobResponse = {
+  job_id: string;
+  state: "queued";
+};
+
 export type ManifestSource = {
   display_filename: string;
   format: string;
@@ -399,6 +404,13 @@ export async function submitConversion(
 export async function cancelJob(jobId: string): Promise<CancelJobResponse> {
   return apiFetch(`/jobs/${encodeURIComponent(jobId)}/cancel`, {
     method: "POST",
+  });
+}
+
+export async function retryJob(jobId: string): Promise<RetryJobResponse> {
+  return apiFetch(`/jobs/${encodeURIComponent(jobId)}/retry`, {
+    method: "POST",
+    idempotencyKey: crypto.randomUUID(),
   });
 }
 

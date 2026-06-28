@@ -128,7 +128,7 @@ export function ReviewSection({
           className="button-secondary px-4 py-2 text-sm"
           onClick={onReset}
         >
-          Reset to recommendations
+          Reset to defaults
         </button>
         <button
           type="button"

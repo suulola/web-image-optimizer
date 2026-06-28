@@ -26,6 +26,10 @@ export function ResultsPage({ jobId }: { jobId: string }) {
   } = useResultsJob(jobId);
 
   useEffect(() => {
+    if (statusError) {
+      router.replace(`/jobs/${jobId}/error`);
+      return;
+    }
     if (!status) {
       return;
     }
@@ -52,7 +56,7 @@ export function ResultsPage({ jobId }: { jobId: string }) {
     if (status.state === "analyzing") {
       router.replace("/");
     }
-  }, [jobId, router, status]);
+  }, [jobId, router, status, statusError]);
 
   useEffect(() => {
     if (

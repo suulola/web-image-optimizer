@@ -9,6 +9,7 @@ import { formatNumber } from "@/lib/format";
 
 type WidthSectionProps = {
   config: AppConfig;
+  continueLabel: string;
   customWidth: string;
   customWidthError: string;
   selectedVariantCount: number;
@@ -23,6 +24,7 @@ type WidthSectionProps = {
 
 export function WidthSection({
   config,
+  continueLabel,
   customWidth,
   customWidthError,
   selectedVariantCount,
@@ -108,7 +110,7 @@ export function WidthSection({
         {config.limits.max_variants} variants.
       </p>
 
-      <SectionContinue onClick={onContinue} />
+      <SectionContinue label={continueLabel} onClick={onContinue} />
     </>
   );
 }

@@ -117,14 +117,20 @@ export function ErrorSummary({
   );
 }
 
-export function SectionContinue({ onClick }: { onClick: () => void }) {
+export function SectionContinue({
+  label,
+  onClick,
+}: {
+  label: string;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
-      className="button-secondary configure-continue px-4 py-2 text-sm"
+      className="button-secondary configure-continue"
       onClick={onClick}
     >
-      Continue
+      {label}
     </button>
   );
 }

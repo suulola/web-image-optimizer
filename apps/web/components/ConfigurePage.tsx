@@ -2,15 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { CodePreferencesSection } from "@/components/configure/CodePreferencesSection";
+import {
+  ConfigureConfirmationDialog,
+  type ConfigureConfirmationAction,
+} from "@/components/configure/ConfigureConfirmationDialog";
 import {
   ConfigureSection,
   ErrorSummary,
 } from "@/components/configure/ConfigureSection";
 import {
   SECTION_ORDER,
+  SECTION_NEXT_ACTION_LABELS,
   SECTION_PURPOSES,
   SECTION_TITLES,
 } from "@/components/configure/constants";
@@ -50,13 +55,39 @@ export function ConfigurePage({ jobId }: { jobId: string }) {
 
   useEffect(() => {
     if (
-      status?.state === "queued" ||
-      status?.state === "processing" ||
-      status?.state === "packaging"
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 404)
+    ) {
+      router.replace(`/jobs/${jobId}/error`);
+      return;
+    }
+    if (!status) {
+      return;
+    }
+    if (
+      status.state === "queued" ||
+      status.state === "processing" ||
+      status.state === "packaging"
     ) {
       router.replace(`/jobs/${jobId}/processing`);
+      return;
     }
-  }, [jobId, router, status?.state]);
+    if (status.state === "completed") {
+      router.replace(`/jobs/${jobId}/results`);
+      return;
+    }
+    if (
+      status.state === "failed" ||
+      status.state === "cancelled" ||
+      status.state === "expired"
+    ) {
+      router.replace(`/jobs/${jobId}/error`);
+      return;
+    }
+    if (status.state === "analyzing") {
+      router.replace("/");
+    }
+  }, [error, jobId, router, status]);
 
   if (isLoading) {
     return (
@@ -68,7 +99,7 @@ export function ConfigurePage({ jobId }: { jobId: string }) {
     );
   }
 
-  if (isError || !config || !status) {
+  if (isError) {
     return (
       <ConfigureMessage
         eyebrow="Configure"
@@ -78,6 +109,17 @@ export function ConfigurePage({ jobId }: { jobId: string }) {
             ? "This browser no longer has access to the job. Upload the image again."
             : "Refresh the page or return to upload."
         }
+        actionLabel="Upload another image"
+      />
+    );
+  }
+
+  if (!config || !status) {
+    return (
+      <ConfigureMessage
+        eyebrow="Configure"
+        title="Could not load this configuration."
+        message="Refresh the page or return to upload."
         actionLabel="Upload another image"
       />
     );
@@ -122,6 +164,8 @@ function ConfigureReadyPage({
 }) {
   const router = useRouter();
   const errorSummaryRef = useRef<HTMLDivElement | null>(null);
+  const [confirmationAction, setConfirmationAction] =
+    useState<ConfigureConfirmationAction | null>(null);
   const sectionRefs = useRef<Record<SectionKey, HTMLElement | null>>({
     formats: null,
     widths: null,
@@ -140,13 +184,15 @@ function ConfigureReadyPage({
   });
 
   function chooseDifferentImage() {
-    if (
-      form.hasUserChanges &&
-      !window.confirm("Leave this image and discard current settings?")
-    ) {
+    router.push("/");
+  }
+
+  function requestConvertImage() {
+    const blocking = form.validateForSubmit();
+    if (blocking.length) {
       return;
     }
-    router.push("/");
+    setConfirmationAction("convert");
   }
 
   async function convertImage() {
@@ -168,13 +214,35 @@ function ConfigureReadyPage({
     }
   }
 
+  function confirmAction(action: ConfigureConfirmationAction) {
+    setConfirmationAction(null);
+    if (action === "reset") {
+      form.resetToDefaults();
+      return;
+    }
+    if (action === "choose-different") {
+      chooseDifferentImage();
+      return;
+    }
+    void convertImage();
+  }
+
   return (
     <main className="configure-shell">
       <header className="configure-header">
-        <Link href="/" className="configure-back-link">
-          ← Upload
-        </Link>
-        <div>
+        <div className="configure-header-actions">
+          <Link href="/" className="configure-back-link">
+            ← Upload
+          </Link>
+          <button
+            type="button"
+            className="button-secondary configure-reset-action"
+            onClick={() => setConfirmationAction("reset")}
+          >
+            Reset to defaults
+          </button>
+        </div>
+        <div className="configure-header-copy">
           <p className="eyebrow">Configure</p>
           <h1>Configure your image pack</h1>
           <p>
@@ -182,13 +250,6 @@ function ConfigureReadyPage({
             conversion.
           </p>
         </div>
-        <button
-          type="button"
-          className="button-secondary px-4 py-2 text-sm"
-          onClick={() => form.resetToDefaults()}
-        >
-          Reset to recommendations
-        </button>
       </header>
 
       {form.restoreNotice ? (
@@ -209,7 +270,7 @@ function ConfigureReadyPage({
             source={status.source}
             recommendations={status.recommendations}
             values={form.values}
-            onChooseDifferent={chooseDifferentImage}
+            onChooseDifferent={() => setConfirmationAction("choose-different")}
           />
           <LiveSummary
             values={form.values}
@@ -243,6 +304,7 @@ function ConfigureReadyPage({
             >
               {section === "formats" ? (
                 <FormatSection
+                  continueLabel={SECTION_NEXT_ACTION_LABELS.formats ?? "Next"}
                   recommendations={status.recommendations}
                   source={status.source}
                   values={form.values}
@@ -254,6 +316,7 @@ function ConfigureReadyPage({
               {section === "widths" ? (
                 <WidthSection
                   config={config}
+                  continueLabel={SECTION_NEXT_ACTION_LABELS.widths ?? "Next"}
                   customWidth={form.customWidth}
                   customWidthError={form.customWidthError}
                   recommendations={status.recommendations}
@@ -268,6 +331,7 @@ function ConfigureReadyPage({
               ) : null}
               {section === "quality" ? (
                 <QualitySection
+                  continueLabel={SECTION_NEXT_ACTION_LABELS.quality ?? "Next"}
                   values={form.values}
                   onContinue={() => form.continueTo("quality")}
                   onPresetChange={form.setQualityPreset}
@@ -276,6 +340,7 @@ function ConfigureReadyPage({
               ) : null}
               {section === "role" ? (
                 <RoleSection
+                  continueLabel={SECTION_NEXT_ACTION_LABELS.role ?? "Next"}
                   values={form.values}
                   onContinue={() => form.continueTo("role")}
                   onRoleChange={form.setImageRole}
@@ -284,6 +349,7 @@ function ConfigureReadyPage({
               ) : null}
               {section === "code" ? (
                 <CodePreferencesSection
+                  continueLabel={SECTION_NEXT_ACTION_LABELS.code ?? "Next"}
                   values={form.values}
                   onContinue={() => form.continueTo("code")}
                   onSizesChange={form.setSizes}
@@ -299,10 +365,12 @@ function ConfigureReadyPage({
                   upscaledWidths={form.upscaledWidths}
                   values={form.values}
                   variantCount={form.selectedVariantCount}
-                  onChooseDifferent={chooseDifferentImage}
-                  onConvert={() => void convertImage()}
-                  onEditSection={() => form.setSectionExpanded("formats", true)}
-                  onReset={() => form.resetToDefaults()}
+                  onChooseDifferent={() =>
+                    setConfirmationAction("choose-different")
+                  }
+                  onConvert={requestConvertImage}
+                  onEditSection={form.editSectionFromReview}
+                  onReset={() => setConfirmationAction("reset")}
                 />
               ) : null}
             </ConfigureSection>
@@ -315,6 +383,12 @@ function ConfigureReadyPage({
         sourceWidth={status.source.source_width || 0}
         onCancel={() => form.setPendingUpscaleWidth(null)}
         onConfirm={(width) => form.addWidth(width, true)}
+      />
+      <ConfigureConfirmationDialog
+        action={confirmationAction}
+        isSubmitting={conversionMutation.isPending}
+        onCancel={() => setConfirmationAction(null)}
+        onConfirm={confirmAction}
       />
     </main>
   );

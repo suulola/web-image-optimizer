@@ -268,3 +268,68 @@ This file records what has been completed after each implementation iteration. K
 - Added accessible tablist keyboard behavior, selectable scrollable code blocks, copy-to-clipboard feedback with live-region announcement, and manual-copy fallback messaging.
 - Added results helper logic for precise byte display, per-asset savings labels, smallest-at-width detection, warning derivation, localized dates, and code tab mapping.
 - Verified Prompt 13: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`10 passed`), Git whitespace checks pass, and no unsupported hardcoded TSX styling was introduced.
+
+## 2026-06-26 — Prompt 14: Frontend Error and Expired States
+
+- Added the `/jobs/[jobId]/error` route and a shared job error screen for retryable failures, terminal failures, cancelled jobs, expired jobs, lost access, and service-unavailable states.
+- Made the error screen fetch authoritative job status and derive content from server state, failure category, and retryability instead of trusting query parameters.
+- Added frontend retry support through `POST /api/v1/jobs/{job_id}/retry`, with successful retries returning the user to Processing.
+- Updated Configure and Results stale-state handling so terminal, expired, lost-access, and unavailable states route to the shared error page; active/completed states redirect to their authoritative screen.
+- Added a Configure preview fallback placeholder so missing preview images do not block configuration.
+- Preserved Landing's config-failure behavior: upload remains disabled until active service limits load, with an inline retry action.
+- Verified Prompt 14: frontend Prettier check passes, ESLint passes, Next production build passes, lifecycle API integration tests pass (`10 passed`), Git whitespace checks pass, and no unsupported hardcoded TSX styling was introduced.
+
+## 2026-06-26 — Configure Header Layout Cleanup
+
+- Reworked the Configure page header so navigation/actions are grouped in a top action row and the title/subtitle read as one aligned copy block.
+- Moved the reset button sizing into SCSS with the existing button token class instead of keeping stable visual sizing in JSX.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-26 — Configure Step Progression Cleanup
+
+- Changed Configure section progression into a guided accordion: advancing from a step closes the current section and opens the next section.
+- Removed forced scroll-on-focus during step advancement to avoid the visible layout jump when sections collapse and expand.
+- Replaced generic `Continue` buttons with contextual next-step labels such as `Next: responsive sizes` and `Next: review and convert`.
+- Moved the step action button sizing into SCSS instead of keeping stable visual sizing in JSX.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-26 — Configure Code Preferences Layout Cleanup
+
+- Changed Code preferences from a responsive multi-column grid to a single-column form stack so `sizes`, asset path, alt text, and decorative checkbox each occupy their own row.
+- Kept the Quality section's responsive multi-column input layout unchanged.
+- Prevented checkbox inputs inside form grids from inheriting text-input border and padding styles.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-26 — Configure Fixed Workspace Revert
+
+- Reverted the desktop fixed-workspace layout because it made the Configure screen feel cramped and caused poor clipping/stacking behavior.
+- Restored normal document scrolling with the source summary sidebar using the prior sticky behavior.
+- Kept the header grouping, guided accordion progression, and Code preferences row layout changes.
+
+## 2026-06-26 — Configure Confirmation Dialogs and Review Edit Fix
+
+- Fixed `Edit a section` in the Review step so it opens and scrolls to the first section with a warning/error, falling back to Output formats when there is nothing specific to fix.
+- Added an in-page confirmation dialog for converting the image, resetting settings, and choosing a different image.
+- Replaced `Reset to recommendations` action wording with `Reset to defaults`.
+- Removed native browser confirmation from Configure reset/leave flows in favor of the shared modal.
+- Verified the cleanup: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-26 — Browser-Reachable Download URLs
+
+- Added `S3_PUBLIC_ENDPOINT_URL` so S3/MinIO operations can keep using Docker's internal `http://minio:9000` endpoint while browser-facing presigned download URLs use a reachable public endpoint.
+- Configured Docker Compose local development to return download URLs with `http://localhost:9000`.
+- Added a focused unit test that verifies presigned URLs use the configured public endpoint.
+- Verified the fix: focused storage/API tests pass where local services are available (`9 passed, 4 skipped`), Ruff check passes, Ruff format check passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Configure Confirmation Modal Centering
+
+- Centered the Configure confirmation dialog in the viewport using explicit native-dialog positioning.
+- Added viewport-height bounds and internal overflow handling so long modal content remains usable.
+- Verified the fix: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Upload Layout Stability and Privacy Link
+
+- Reserved space for the upload status area so file selection, upload progress, and analysis messaging do not shift the upload card layout as they appear.
+- Changed the privacy pill's `Learn more` text from non-interactive text into a real anchor.
+- Added a privacy details card as the `Learn more` destination.
+- Verified the fix: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.

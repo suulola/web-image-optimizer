@@ -24,18 +24,42 @@ class S3StorageClient:
     The browser never sees these keys — downloads go through signed URLs.
     """
 
-    def __init__(self, boto3_client: Any | None = None, bucket: str | None = None) -> None:
+    def __init__(
+        self,
+        boto3_client: Any | None = None,
+        bucket: str | None = None,
+        presign_client: Any | None = None,
+        public_endpoint_url: str | None = None,
+    ) -> None:
         settings = get_settings()
         self.bucket = bucket or settings.s3_bucket
+        client_config = Config(
+            s3={"addressing_style": "path" if settings.s3_force_path_style else "auto"}
+        )
         self.client: Any = boto3_client or boto3.client(
             "s3",
             endpoint_url=settings.s3_endpoint_url,
             region_name=settings.s3_region,
             aws_access_key_id=settings.s3_access_key_id,
             aws_secret_access_key=settings.s3_secret_access_key,
-            config=Config(
-                s3={"addressing_style": "path" if settings.s3_force_path_style else "auto"}
-            ),
+            config=client_config,
+        )
+        presign_endpoint_url = (
+            public_endpoint_url or settings.s3_public_endpoint_url or settings.s3_endpoint_url
+        )
+        self.presign_client: Any = presign_client or (
+            self.client
+            if boto3_client is not None
+            and public_endpoint_url is None
+            and settings.s3_public_endpoint_url is None
+            else boto3.client(
+                "s3",
+                endpoint_url=presign_endpoint_url,
+                region_name=settings.s3_region,
+                aws_access_key_id=settings.s3_access_key_id,
+                aws_secret_access_key=settings.s3_secret_access_key,
+                config=client_config,
+            )
         )
 
     def upload_object(self, key: str, data: bytes, content_type: str) -> None:
@@ -59,7 +83,7 @@ class S3StorageClient:
     def generate_signed_url(self, key: str, filename: str, expires_in: int = 300) -> str:
         disposition = f"attachment; filename*=UTF-8''{quote(filename)}"
         return str(
-            self.client.generate_presigned_url(
+            self.presign_client.generate_presigned_url(
                 "get_object",
                 Params={
                     "Bucket": self.bucket,

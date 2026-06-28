@@ -128,28 +128,49 @@ export function useConfigureForm({
   }
 
   function continueTo(section: SectionKey) {
+    const sectionHasBlockingIssue = issuesFor(section, issues).some(
+      (issue) => issue.severity === "error",
+    );
+    if (sectionHasBlockingIssue) {
+      setExpanded(new Set([section]));
+      window.setTimeout(
+        () => sectionRefs.current[section]?.focus({ preventScroll: true }),
+        0,
+      );
+      return;
+    }
+
     const nextSection = SECTION_ORDER[SECTION_ORDER.indexOf(section) + 1];
     if (!nextSection) {
       return;
     }
-    setSectionExpanded(nextSection, true);
-    window.setTimeout(() => sectionRefs.current[nextSection]?.focus(), 0);
+    setExpanded(new Set([nextSection]));
+    window.setTimeout(
+      () => sectionRefs.current[nextSection]?.focus({ preventScroll: true }),
+      0,
+    );
   }
 
-  function resetToDefaults(confirm = true) {
-    if (
-      confirm &&
-      hasUserChanges &&
-      !window.confirm("Reset settings to recommendations for this image?")
-    ) {
-      return;
-    }
+  function resetToDefaults() {
     setValues(defaults);
     setRestoreNotice(null);
     setHasUserChanges(false);
     setSubmitError(null);
     resetAutosave(storageKey);
     setExpanded(new Set(["formats"]));
+  }
+
+  function editSectionFromReview() {
+    const targetSection =
+      issues.find(
+        (issue) => issue.section !== "review" && issue.severity !== "info",
+      )?.section ?? "formats";
+    setExpanded(new Set([targetSection]));
+    window.setTimeout(() => {
+      const target = sectionRefs.current[targetSection];
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 0);
   }
 
   function clearAutosave() {
@@ -281,6 +302,7 @@ export function useConfigureForm({
     customWidthError,
     errors,
     errorSummaryRef,
+    editSectionFromReview,
     expanded,
     hasUserChanges,
     issues,

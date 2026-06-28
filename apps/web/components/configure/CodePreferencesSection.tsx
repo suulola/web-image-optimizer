@@ -2,6 +2,7 @@ import { SectionContinue } from "@/components/configure/ConfigureSection";
 import type { ConfigureValues } from "@/lib/configure";
 
 type CodePreferencesSectionProps = {
+  continueLabel: string;
   values: ConfigureValues;
   onContinue: () => void;
   onSizesChange: (sizes: string) => void;
@@ -11,6 +12,7 @@ type CodePreferencesSectionProps = {
 };
 
 export function CodePreferencesSection({
+  continueLabel,
   values,
   onContinue,
   onSizesChange,
@@ -68,7 +70,7 @@ export function CodePreferencesSection({
           <span>This image is decorative</span>
         </label>
       </div>
-      <SectionContinue onClick={onContinue} />
+      <SectionContinue label={continueLabel} onClick={onContinue} />
     </>
   );
 }

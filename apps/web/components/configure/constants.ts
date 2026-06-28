@@ -29,6 +29,14 @@ export const SECTION_PURPOSES: Record<SectionKey, string> = {
   review: "Confirm the final plan before conversion starts.",
 };
 
+export const SECTION_NEXT_ACTION_LABELS: Partial<Record<SectionKey, string>> = {
+  formats: "Next: responsive sizes",
+  widths: "Next: quality",
+  quality: "Next: image role",
+  role: "Next: code preferences",
+  code: "Next: review and convert",
+};
+
 export const FORMAT_ORDER: OutputFormat[] = ["avif", "webp", "jpeg", "png"];
 export const LOSSY_FORMATS: Array<"avif" | "webp" | "jpeg"> = [
   "avif",

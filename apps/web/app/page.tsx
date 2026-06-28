@@ -143,6 +143,21 @@ export default function Home() {
               ))}
             </ol>
           </section>
+
+          <section
+            id="privacy-details"
+            className="privacy-panel privacy-anchor p-4"
+            aria-labelledby="privacy-heading"
+          >
+            <h2 id="privacy-heading" className="privacy-title">
+              Privacy and temporary files
+            </h2>
+            <p className="privacy-copy mt-2 text-sm">
+              Uploaded sources and generated files stay private in temporary
+              object storage. They are used only to build your image pack and
+              are automatically deleted after the retention window.
+            </p>
+          </section>
         </section>
 
         <p className="sr-only" aria-live="polite">
