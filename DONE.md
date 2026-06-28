@@ -380,3 +380,49 @@ This file records what has been completed after each implementation iteration. K
 - Added checkmarks beside each planned roadmap item.
 - Added a feature-suggestion note with a mail link to `oluwaseyisuulola@gmail.com`.
 - Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Confirmation Dialog Opaque Surface
+
+- Changed the Configure confirmation dialog surface from the shared translucent panel background to the solid surface token so underlying content no longer shows through the modal.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Confirmation Dialog Cancel Action
+
+- Changed the Configure confirmation dialog secondary action from “Keep current settings” to “Cancel” so each modal has one primary action and one clear close action.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Processed Counter Display Baseline
+
+- Changed the homepage processed-image counter display to start from a base of 100 while preserving the backend counter as the source of real increments.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Architecture Page
+
+- Added a dedicated `/architecture` page with concise C4 architecture notes and SVG diagrams.
+- Added the architecture page link to the global footer only.
+- Copied the C4 SVG diagrams into the web public assets folder for direct static serving.
+- Updated the Level 3 API component diagram route labels to better match the current API shape.
+- Kept PNG diagram exports in `docs/diagrams`; they are not referenced by the site and do not affect runtime website performance.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — C4 Diagram Cleanup
+
+- Simplified Level 2 connector labeling to remove overlapping text around Redis, object storage, worker, and cleanup relationships.
+- Rerouted the Level 2 external destination arrow outside the application boundary so it no longer cuts through internal containers.
+- Rerouted the Level 3 Celery queue relationship so it no longer crosses service text or repository labels.
+- Synced the corrected SVG diagrams into the web public architecture assets.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-28 — Level 3 Diagram Simplification
+
+- Removed the Level 3 support row for Dependencies, Error Handler, and Response Builder to reduce visual crowding.
+- Rerouted the affected route arrow directly to the service layer.
+- Synced the simplified Level 3 SVG into the web public architecture assets.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-28 — Unused Diagram Export Cleanup
+
+- Removed unreferenced PNG exports from `docs/diagrams`; the architecture page serves the smaller SVG assets.
+- Kept the SVG diagrams in both `docs/diagrams` and `apps/web/public/architecture` because the docs source and website runtime each need their own copy.
+- Verified no remaining references to the removed PNG filenames exist.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.

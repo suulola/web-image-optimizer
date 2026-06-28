@@ -96,7 +96,7 @@ export function ConfigureConfirmationDialog({
               disabled={isSubmitting}
               onClick={onCancel}
             >
-              Keep current settings
+              Cancel
             </button>
           </div>
         </Fragment>

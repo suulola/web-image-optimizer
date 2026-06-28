@@ -15,13 +15,13 @@ const OUTPUTS = [
 ];
 
 const STEPS = ["Upload", "Configure", "Process", "Download"];
+const PROCESSED_COUNTER_BASE = 100;
 
 export default function Home() {
   const upload = useUploadIntake();
-  const processedCount =
-    upload.counter === null
-      ? "0 processed"
-      : `${formatNumber(upload.counter)} processed`;
+  const displayedProcessedCount =
+    PROCESSED_COUNTER_BASE + (upload.counter ?? 0);
+  const processedCount = `${formatNumber(displayedProcessedCount)} processed`;
 
   return (
     <>

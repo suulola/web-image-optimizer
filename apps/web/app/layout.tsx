@@ -37,6 +37,7 @@ export default function RootLayout({
             <p>Supports JPEG, PNG, WebP → AVIF, WebP, JPEG, PNG.</p>
             <p>
               <Link href="/privacy">Private temporary files</Link> ·{" "}
+              <Link href="/architecture">Architecture</Link> ·{" "}
               <Link href="/roadmap">Roadmap</Link> · v0.1.0
             </p>
           </footer>

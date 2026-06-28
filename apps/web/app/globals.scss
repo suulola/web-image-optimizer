@@ -725,6 +725,41 @@ select {
     }
   }
 
+  .architecture-stack {
+    @include column-stack(1.25rem);
+
+    max-width: 54rem;
+  }
+
+  .architecture-figure {
+    @include column-stack(1rem);
+
+    margin: 0;
+    border: 1px solid var(--color-brand-border);
+    border-radius: var(--radius-panel);
+    background: var(--color-brand-surface);
+    box-shadow: var(--shadow-surface);
+    padding: 1.25rem;
+  }
+
+  .architecture-image-frame {
+    overflow: auto;
+    border: 1px solid var(--color-brand-border);
+    border-radius: 1rem;
+    background: var(--color-brand-surface-strong);
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-width: 42rem;
+
+      @include viewport-max(sm) {
+        min-width: 36rem;
+      }
+    }
+  }
+
   .service-warning {
     border: 1px solid var(--color-brand-warm-border);
     border-radius: 1.5rem;
@@ -1231,6 +1266,7 @@ select {
     width: min(32rem, calc(100vw - 2rem));
     max-height: calc(100dvh - 2rem);
     margin: auto;
+    background: var(--color-brand-surface-strong);
     overflow: auto;
     padding: 1.25rem;
 

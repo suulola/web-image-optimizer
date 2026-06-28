@@ -1,0 +1,133 @@
+<svg viewBox="0 0 720 560" xmlns="http://www.w3.org/2000/svg">
+  <rect width="720" height="560" fill="#ffffff"/>
+  <style>text { font-family: system-ui, -apple-system, sans-serif; }</style>
+  <defs><marker id="ah" markerWidth="6" markerHeight="5" refX="5" refY="2.5" orient="auto"><polygon points="0 0,6 2.5,0 5" fill="#888"/></marker></defs>
+
+  <!-- API boundary -->
+  <rect x="12" y="8" width="696" height="460" rx="10" fill="none" stroke="#ccc" stroke-width="1.5" stroke-dasharray="8 4"/>
+  <text x="28" y="26" fill="#888" font-size="11" font-style="italic">API Container [FastAPI + Python]</text>
+
+  <!-- TIER LABELS -->
+  <text x="28" y="50" fill="#aaa" font-size="9" font-weight="600" letter-spacing="1.5">ROUTES (HTTP HANDLERS)</text>
+  <text x="28" y="190" fill="#aaa" font-size="9" font-weight="600" letter-spacing="1.5">SERVICES (BUSINESS LOGIC)</text>
+  <text x="28" y="295" fill="#aaa" font-size="9" font-weight="600" letter-spacing="1.5">REPOSITORIES (DATA ACCESS)</text>
+  <text x="28" y="390" fill="#aaa" font-size="9" font-weight="600" letter-spacing="1.5">INFRASTRUCTURE</text>
+
+  <!-- ROUTES ROW -->
+  <rect x="30" y="58" width="95" height="52" rx="5" fill="#85bbf0"/>
+  <text x="77" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">POST /jobs</text>
+  <text x="77" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">create job</text>
+  <text x="77" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">/source upload</text>
+
+  <rect x="140" y="58" width="95" height="52" rx="5" fill="#85bbf0"/>
+  <text x="187" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">POST /conversion</text>
+  <text x="187" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">submit config</text>
+  <text x="187" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">validate &amp; queue</text>
+
+  <rect x="250" y="58" width="95" height="52" rx="5" fill="#85bbf0"/>
+  <text x="297" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">GET /jobs/{id}</text>
+  <text x="297" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">status + events</text>
+  <text x="297" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">preview</text>
+
+  <rect x="360" y="58" width="95" height="52" rx="5" fill="#85bbf0"/>
+  <text x="407" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">POST actions</text>
+  <text x="407" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">cancel job</text>
+  <text x="407" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">retry job</text>
+
+  <rect x="470" y="58" width="95" height="52" rx="5" fill="#85bbf0"/>
+  <text x="517" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">manifest / code</text>
+  <text x="517" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">public manifest</text>
+  <text x="517" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">code preview</text>
+
+  <rect x="580" y="58" width="105" height="52" rx="5" fill="#85bbf0"/>
+  <text x="632" y="77" text-anchor="middle" fill="#000" font-size="10" font-weight="600">POST /downloads</text>
+  <text x="632" y="90" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">signed URLs</text>
+  <text x="632" y="100" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">asset + ZIP</text>
+
+  <!-- SERVICES ROW -->
+  <rect x="40" y="200" width="190" height="62" rx="5" fill="#438dd5"/>
+  <text x="135" y="222" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="600">JobService</text>
+  <text x="135" y="236" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">Create job, stream upload to quarantine,</text>
+  <text x="135" y="248" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">cancel, retry, idempotency checks</text>
+
+  <rect x="260" y="200" width="190" height="62" rx="5" fill="#438dd5"/>
+  <text x="355" y="222" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="600">ConversionService</text>
+  <text x="355" y="236" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">Validate formats, widths, quality, JPEG</text>
+  <text x="355" y="248" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">background, upscaling. Queue task.</text>
+
+  <rect x="480" y="200" width="190" height="62" rx="5" fill="#438dd5"/>
+  <text x="575" y="222" text-anchor="middle" fill="#fff" font-size="10.5" font-weight="600">DownloadService</text>
+  <text x="575" y="236" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">Load manifest, render code preview,</text>
+  <text x="575" y="248" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">generate signed download URLs</text>
+
+  <!-- REPOSITORIES ROW -->
+  <rect x="30" y="305" width="150" height="52" rx="5" fill="#85bbf0"/>
+  <text x="105" y="325" text-anchor="middle" fill="#000" font-size="10" font-weight="600">JobRepository</text>
+  <text x="105" y="338" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">Redis hashes, Lua scripts for</text>
+  <text x="105" y="349" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">atomic state + counter</text>
+
+  <rect x="200" y="305" width="150" height="52" rx="5" fill="#85bbf0"/>
+  <text x="275" y="325" text-anchor="middle" fill="#000" font-size="10" font-weight="600">SessionRepository</text>
+  <text x="275" y="338" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">HMAC session hashes,</text>
+  <text x="275" y="349" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">job grant sets in Redis</text>
+
+  <rect x="370" y="305" width="150" height="52" rx="5" fill="#85bbf0"/>
+  <text x="445" y="325" text-anchor="middle" fill="#000" font-size="10" font-weight="600">IdempotencyRepository</text>
+  <text x="445" y="338" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">SET NX with fingerprint,</text>
+  <text x="445" y="349" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">24h TTL in Redis</text>
+
+  <rect x="540" y="305" width="150" height="52" rx="5" fill="#85bbf0"/>
+  <text x="615" y="325" text-anchor="middle" fill="#000" font-size="10" font-weight="600">S3StorageClient</text>
+  <text x="615" y="338" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">Upload, download, delete,</text>
+  <text x="615" y="349" text-anchor="middle" fill="#000" font-size="8" opacity="0.6">signed URLs via boto3</text>
+
+  <!-- INFRASTRUCTURE ROW -->
+  <rect x="100" y="400" width="155" height="50" rx="5" fill="#999"/>
+  <text x="177" y="420" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Redis</text>
+  <text x="177" y="435" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">Persistent, AOF, noeviction</text>
+
+  <rect x="340" y="400" width="155" height="50" rx="5" fill="#999"/>
+  <text x="417" y="420" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Object Storage</text>
+  <text x="417" y="435" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">S3 / MinIO, private bucket</text>
+
+  <rect x="560" y="400" width="130" height="50" rx="5" fill="#999"/>
+  <text x="625" y="420" text-anchor="middle" fill="#fff" font-size="10" font-weight="600">Celery Queue</text>
+  <text x="625" y="435" text-anchor="middle" fill="#fff" font-size="8" opacity="0.85">→ Image Worker</text>
+
+  <!-- ARROWS: Routes → Services -->
+  <line x1="77" y1="110" x2="105" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="187" y1="110" x2="330" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="297" y1="110" x2="185" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="407" y1="110" x2="160" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="517" y1="110" x2="555" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="632" y1="110" x2="595" y2="200" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+
+  <!-- ARROWS: Services → Repos -->
+  <line x1="90" y1="262" x2="90" y2="305" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="150" y1="262" x2="250" y2="305" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="310" y1="262" x2="130" y2="305" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="390" y1="262" x2="430" y2="305" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="575" y1="262" x2="600" y2="305" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+
+  <!-- ARROWS: Repos → Infrastructure -->
+  <line x1="105" y1="357" x2="160" y2="400" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="275" y1="357" x2="195" y2="400" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="445" y1="357" x2="210" y2="400" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+  <line x1="615" y1="357" x2="420" y2="400" stroke="#888" stroke-width="1" marker-end="url(#ah)"/>
+
+  <!-- Services → Celery -->
+  <path d="M 355 262 V 282 H 704 V 425 H 690" stroke="#888" stroke-width="1" fill="none" marker-end="url(#ah)"/>
+
+  <!-- Repo → Infra labels -->
+
+  <!-- LEGEND -->
+  <rect x="30" y="475" width="12" height="12" rx="3" fill="#85bbf0"/>
+  <text x="48" y="486" fill="#999" font-size="9">Route / repository</text>
+  <rect x="170" y="475" width="12" height="12" rx="3" fill="#438dd5"/>
+  <text x="188" y="486" fill="#999" font-size="9">Service (business logic)</text>
+  <rect x="370" y="475" width="12" height="12" rx="3" fill="#999"/>
+  <text x="388" y="486" fill="#999" font-size="9">Infrastructure</text>
+
+  <text x="360" y="515" text-anchor="middle" fill="#aaa" font-size="9" font-style="italic">Each tier only calls the tier below it — routes never touch Redis or S3 directly</text>
+  <text x="360" y="545" text-anchor="middle" fill="#999" font-size="9">C4 Level 3 — Component Diagram [API Container]</text>
+</svg>
