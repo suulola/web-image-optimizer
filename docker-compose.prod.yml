@@ -188,6 +188,9 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.web.prod
+      args:
+        API_ORIGIN: http://api:8000
+        NEXT_PUBLIC_API_BASE_URL: /api/v1
     restart: unless-stopped
     environment:
       API_ORIGIN: http://api:8000

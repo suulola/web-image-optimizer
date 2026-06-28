@@ -341,3 +341,9 @@ This file records what has been completed after each implementation iteration. K
 - Added a Caddyfile example with separate app and files domains for app traffic and browser-reachable signed downloads.
 - Added a production environment example and Hetzner deployment guide.
 - Verified the production Compose config parses and the production web Docker image builds and serves the app.
+
+## 2026-06-27 — Production API Rewrite Build Fix
+
+- Passed `API_ORIGIN` and `NEXT_PUBLIC_API_BASE_URL` into the production web image at build time so Next.js rewrites target the API container instead of `localhost`.
+- Added matching build args to the production Docker Compose web service.
+- Verified the production Compose config parses, the production web Docker image builds, and Git whitespace checks pass.
