@@ -20,6 +20,7 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+!.env.prod.example
 *.local
 
 # Coverage and test artifacts

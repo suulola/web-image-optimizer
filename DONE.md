@@ -333,3 +333,11 @@ This file records what has been completed after each implementation iteration. K
 - Changed the privacy pill's `Learn more` text from non-interactive text into a real anchor.
 - Added a privacy details card as the `Learn more` destination.
 - Verified the fix: frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Production Docker Compose Deployment Files
+
+- Added a production Next.js Dockerfile that builds the web app and runs `next start` instead of the local development server.
+- Added a production Docker Compose file for Caddy, web, API, worker, beat, Redis, MinIO, and MinIO bucket initialization.
+- Added a Caddyfile example with separate app and files domains for app traffic and browser-reachable signed downloads.
+- Added a production environment example and Hetzner deployment guide.
+- Verified the production Compose config parses and the production web Docker image builds and serves the app.

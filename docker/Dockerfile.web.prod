@@ -1,0 +1,26 @@
+FROM node:24.18.0-alpine
+
+ENV NEXT_TELEMETRY_DISABLED=1
+
+WORKDIR /app
+
+COPY package.json package-lock.json ./
+COPY apps/web/package.json ./apps/web/package.json
+
+RUN npm ci
+
+COPY apps/web ./apps/web
+
+RUN npm run build --workspace @web-image-optimizer/web \
+    && npm prune --omit=dev \
+    && chown -R node:node /app
+
+ENV NODE_ENV=production
+
+USER node
+
+WORKDIR /app/apps/web
+
+EXPOSE 3000
+
+CMD ["npm", "run", "start"]
