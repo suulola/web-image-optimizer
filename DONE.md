@@ -347,3 +347,36 @@ This file records what has been completed after each implementation iteration. K
 - Passed `API_ORIGIN` and `NEXT_PUBLIC_API_BASE_URL` into the production web image at build time so Next.js rewrites target the API container instead of `localhost`.
 - Added matching build args to the production Docker Compose web service.
 - Verified the production Compose config parses, the production web Docker image builds, and Git whitespace checks pass.
+
+## 2026-06-27 — Dedicated Privacy Page
+
+- Added a dedicated `/privacy` page covering uploaded files, temporary retention, download links, session cookies, and MVP data-handling limits.
+- Removed the inline privacy detail card from the homepage upload column.
+- Updated the homepage privacy pill and global footer to link to `/privacy`.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — How It Works and Roadmap Pages
+
+- Added a dedicated `/how-it-works` page explaining the upload, analysis, configuration, conversion, packaging, and retention flow.
+- Added a dedicated `/roadmap` page listing planned product, workflow, export, and production-hardening improvements beyond the MVP.
+- Updated the homepage navigation and global footer to link to the new pages.
+- Added reusable information-page SCSS classes for process rails, roadmap grids, and informational panels.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Roadmap Page Simplification
+
+- Simplified `/roadmap` from grouped grid cards into a single planned-additions list.
+- Removed the “Deliberately not in the MVP” section.
+- Removed now-unused roadmap grid styling.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Roadmap Copy Cleanup
+
+- Rewrote the `/roadmap` hero heading and lede to use simpler product language.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.
+
+## 2026-06-27 — Roadmap Suggestion Note
+
+- Added checkmarks beside each planned roadmap item.
+- Added a feature-suggestion note with a mail link to `oluwaseyisuulola@gmail.com`.
+- Verified the frontend Prettier check passes, ESLint passes, Next production build passes, and Git whitespace checks pass.

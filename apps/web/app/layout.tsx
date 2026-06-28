@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { DM_Serif_Display, Manrope } from "next/font/google";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import "./globals.scss";
@@ -34,7 +35,10 @@ export default function RootLayout({
 
           <footer className="shell-footer">
             <p>Supports JPEG, PNG, WebP → AVIF, WebP, JPEG, PNG.</p>
-            <p>Private temporary files · v0.1.0</p>
+            <p>
+              <Link href="/privacy">Private temporary files</Link> ·{" "}
+              <Link href="/roadmap">Roadmap</Link> · v0.1.0
+            </p>
           </footer>
         </div>
       </body>

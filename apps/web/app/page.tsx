@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { PrivacyStatement } from "@/components/PrivacyStatement";
 import { UploadZone } from "@/components/UploadZone";
 import { useUploadIntake } from "@/hooks/useUploadIntake";
@@ -30,9 +32,9 @@ export default function Home() {
           </span>
           <span>Web Image Optimizer</span>
         </div>
-        <a className="nav-link hidden sm:inline-flex" href="#how-it-works">
+        <Link className="nav-link hidden sm:inline-flex" href="/how-it-works">
           How it works
-        </a>
+        </Link>
         <a className="nav-link hidden sm:inline-flex" href="/api/v1/docs">
           Docs
         </a>
@@ -142,21 +144,6 @@ export default function Home() {
                 </li>
               ))}
             </ol>
-          </section>
-
-          <section
-            id="privacy-details"
-            className="privacy-panel privacy-anchor p-4"
-            aria-labelledby="privacy-heading"
-          >
-            <h2 id="privacy-heading" className="privacy-title">
-              Privacy and temporary files
-            </h2>
-            <p className="privacy-copy mt-2 text-sm">
-              Uploaded sources and generated files stay private in temporary
-              object storage. They are used only to build your image pack and
-              are automatically deleted after the retention window.
-            </p>
           </section>
         </section>
 

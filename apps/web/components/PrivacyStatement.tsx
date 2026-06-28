@@ -1,10 +1,12 @@
+import Link from "next/link";
+
 export function PrivacyStatement() {
   return (
     <section className="privacy-pill" aria-label="Privacy and retention">
       <ShieldIcon />
       <p>
         Files are <strong>private and auto-deleted</strong> after 24 hours.{" "}
-        <a href="#privacy-details">Learn more →</a>
+        <Link href="/privacy">Learn more →</Link>
       </p>
     </section>
   );
